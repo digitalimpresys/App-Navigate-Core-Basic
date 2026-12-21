@@ -35,6 +35,36 @@ export function nodeValues(s) {
     ageS: t.age, src: 'lora', lora: true, quiet: quiet.has(String(t.id).toUpperCase()),
     rssi: t.rssi, relayed: !!t.relayed,
   }));
+  // Navi AIS dal ponte NMEA 2000 (nodo 0.15.0+): stesse voci del core, src 'ais'.
+  if (Array.isArray(s.ais)) {
+    const fin = (x, k = 1) => (Number.isFinite(x) ? x * k : null);
+    for (const t of s.ais) {
+      if (t.stale) continue;
+      v['ais.targets'].push({
+        mmsi: t.mmsi, name: t.name || '', lat: t.lat, lon: t.lon,
+        cog: fin(t.cog, D2R), sog: fin(t.sog, KN), heading: fin(t.hdg, D2R),
+        alarm: !!t.alarm, cpaValid: !!t.cpaValid, cpa: t.cpa, tcpa: t.tcpa, ageS: t.age,
+        src: 'ais', lora: false, callsign: t.call || null, cls: t.cls || null,
+        shipType: t.shipType || null, len: t.len, beam: t.beam, quiet: !!t.muted,
+      });
+    }
+  }
+  // Strumenti NMEA 2000 dal ponte ESP32-CAN (nodo 0.15.0+): i campi non freschi mancano.
+  const n = s.n2k;
+  if (n && typeof n === 'object') {
+    const put = (k, x, f = (y) => y) => { if (Number.isFinite(x)) v[k] = f(x); };
+    put('nav.depth', n.depth);
+    put('nav.stw', n.stw, (y) => y * KN);
+    put('wind.aws', n.aws, (y) => y * KN);
+    put('wind.awa', n.awa, (y) => ((y > 180 ? y - 360 : y) * D2R));
+    put('wind.tws', n.tws, (y) => y * KN);
+    put('wind.twa', n.twa, (y) => ((y > 180 ? y - 360 : y) * D2R));
+    put('wind.twd', n.twd, (y) => y * D2R);
+    put('env.waterTemp', n.waterTemp);
+    put('env.airTemp', n.airTemp);
+    put('env.pressure', n.pressure, (y) => y * 100);
+    put('elec.battery.house.voltage', n.battery);
+  }
   v['lora.alarm'] = s.alarm ? (s.alarmName || '') : null;
   if (typeof s.battery === 'number' && s.battery > 0) v['node.battery.voltage'] = s.battery;
   v['node.lora'] = s.lora || null;

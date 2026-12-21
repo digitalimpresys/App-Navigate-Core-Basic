@@ -181,7 +181,7 @@ export function targetCard(t, own) {
   const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const html = `${t.alarm ? '<p class="tc-alarm"><b>RISCHIO COLLISIONE</b></p>' : ''}${t.sim ? '<p class="muted-s">bersaglio simulato</p>' : ''}
     <table class="tc-table">${rows.map(([k, v]) => `<tr><td>${k}</td><td><b>${esc(v)}</b></td></tr>`).join('')}</table>`;
-  noticeActions(t.name || (t.src === 'ais' ? `MMSI ${t.mmsi}` : 'Barca'), html, [['look', '📷 Guarda']])
+  noticeActions(t.name || (t.src === 'ais' ? `MMSI ${t.mmsi}` : 'Barca'), html, IN_APP ? [] : [['look', '📷 Guarda']])
     .then((v) => { if (v === 'look') lookAt(t); });
 }
 
