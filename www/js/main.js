@@ -6,31 +6,17 @@ import { fmt } from './units.js';
 import { createBoat } from './boat.js';
 import { createChart } from './chart.js';
 import { startDataSource, fetchInfo } from './source.js';
-import { initKioskExit } from './kiosk.js';
 import { createMap, setSimulated } from './map.js';
 import { createRoutesView } from './routes.js';
-import { initOnScreenKeyboard, oskEnabled, setOskEnabled } from './osk.js';
 import { initSafety } from './safety.js';
-import { initAutopilot, createPilotView } from './autopilot.js';
-import { createCamPip } from './campip.js';
 import { createAnchorView } from './anchor.js';
 import { createBoatsView } from './boats.js';
 import { createAisView } from './aisview.js';
-import { createCamerasView } from './cameras.js';
-import { createLogbookView } from './logbook.js';
 import * as userdata from './userdata.js';
 import { confirmBox, notice } from './dialogs.js';
-import { savedLights } from './electrical-source.js';
 import { initDemo } from './demo.js';
-// Vele alzate o ammainate come nella Home: giù con luce di fonda o fanale di via (motore) accesi.
-// Le luci vengono dal bus se ci sono, altrimenti dal quadro salvato in questo browser.
-let litCache = { t: 0, set: new Set() };
-function sailsUp() {
-  const bus = ['steaming', 'anchor'].map((id) => store.get(`lights.nav.${id}`));
-  if (bus.some((v) => typeof v === 'boolean')) return !bus.includes(true);
-  if (Date.now() - litCache.t > 2000) litCache = { t: Date.now(), set: savedLights() };
-  return !litCache.set.has('steaming') && !litCache.set.has('anchor');
-}
+// Navigate Core Basic: niente luci di navigazione comandate, le vele restano alzate nel disegno.
+const sailsUp = () => true;
 import { createHeel, createHighway, createRadar, createPager } from './navviews.js';
 import { getUp, setUp, nextUp, onUpChange, createDirTracker } from './orient.js';
 const hms = (t) => new Date(t).toLocaleTimeString(LOCALE);
@@ -55,10 +41,6 @@ document.querySelectorAll('#lang-seg button').forEach((b) => {
   b.classList.toggle('on', b.dataset.lang === lang);
   b.addEventListener('click', () => { if (b.dataset.lang !== lang) changeLang(b.dataset.lang); });
 });
-// Tastiera a schermo nostra: spenta di default, si accende per questo schermo.
-function showOsk() { const on = oskEnabled(); document.querySelectorAll('#osk-seg button').forEach((b) => b.classList.toggle('on', (b.dataset.osk === 'on') === on)); }
-document.querySelectorAll('#osk-seg button').forEach((b) => b.addEventListener('click', () => { setOskEnabled(b.dataset.osk === 'on'); showOsk(); }));
-showOsk();
 // Il cambio lingua ricarica la pagina: prima si controlla che non si perda niente (MOB in invio,
 // core spento: la pagina non si riaprirebbe e sparirebbe il pulsante MOB).
 let langBusy = false;
@@ -83,19 +65,10 @@ let savedTheme = null;
 try { savedTheme = localStorage.getItem('nc.theme'); } catch { /* ignorato */ }
 setTheme(params.get('theme') || savedTheme || 'night');
 
-initKioskExit();
 initDemo();
-initOnScreenKeyboard();
 
 // ---------- Dock / app ----------
-let routesView = null, anchorView = null, boatsView = null, aisView = null, pilotWin = null;
-const camPip = createCamPip({
-  openCameras: (id) => { camerasView.focus(id); openApp('cameras'); },
-  hiddenOn: () => document.querySelector('.view-cameras')?.classList.contains('active'),
-});
-const camerasView = createCamerasView(document.querySelector('.view-cameras'), { onPip: (c) => { camPip.open(c); openApp('nav'); } });
-const pilotView = createPilotView(document.querySelector('.view-pilot'));
-const logbookView = createLogbookView(document.querySelector('.view-logbook'), { coreBase: () => coreBase });
+let routesView = null, anchorView = null, boatsView = null, aisView = null;
 function openApp(name) {
   document.querySelectorAll('.dock-btn').forEach((b) => b.classList.toggle('active', b.dataset.app === name));
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.dataset.view === name));
@@ -104,11 +77,6 @@ function openApp(name) {
   if (name === 'boats') boatsView?.show();
   if (name === 'ais') aisView?.show();
   if (name === 'nav') realMap?.redraw();
-  if (name === 'cameras') camerasView.show(); else camerasView.hide();
-  if (name === 'logbook') logbookView.show(); else logbookView.hide();
-  if (name === 'pilot') pilotView.show(); else pilotView.hide();
-  pilotWin?.refresh();
-  camPip.refresh();
 }
 document.querySelectorAll('.dock-btn').forEach((b) => b.addEventListener('click', () => openApp(b.dataset.app)));
 if (params.get('app')) openApp(params.get('app'));
@@ -183,20 +151,39 @@ $('#map-full').addEventListener('click', () => {
 });
 
 // ---------- Collegamento dati ----------
+// Barche LoRa dal nodo: distanza in NM dalla nostra posizione, CPA del nodo.
+const loraBoats = () => (g('ais.targets') || []).filter((b) => b.src === 'lora');
+function nmTo(b) {
+  const p = g('nav.position');
+  if (!p || !Number.isFinite(b.lat)) return Infinity;
+  const R = Math.PI / 180, dLat = (b.lat - p.lat) * 60, dLon = (b.lon - p.lon) * 60 * Math.cos(p.lat * R);
+  return Math.hypot(dLat, dLon);
+}
+function nearestBoat() {
+  let best = null;
+  for (const b of loraBoats()) { const d = nmTo(b); if (d < Infinity && (!best || d < best.dist)) best = { ...b, dist: d }; }
+  return best;
+}
+function worstCpa() {
+  let best = null;
+  for (const b of loraBoats()) if (b.cpaValid && Number.isFinite(b.cpa) && b.tcpa > 0 && (!best || b.cpa < best.cpa)) best = b;
+  return best;
+}
 const bindings = {
   // Senza GPS: velocità e rotta della navigazione stimata, segnate con "≈".
   sog: () => (Number.isFinite(g('nav.sog')) ? fmt.knots(g('nav.sog')) : g('nav.dr')?.active ? `≈${fmt.knots(g('nav.dr').speed)}` : fmt.knots(undefined)),
   // Prua vera; se manca (giroscopio senza declinazione) quella magnetica, segnata con "M".
   hdg: () => (Number.isFinite(g('nav.heading')) ? fmt.bearing(g('nav.heading')) : Number.isFinite(g('nav.headingMagnetic')) ? `${fmt.bearing(g('nav.headingMagnetic'))} M` : '—'),
   cog: () => (Number.isFinite(g('nav.cog')) ? fmt.bearing(g('nav.cog')) : g('nav.dr')?.active ? `≈${fmt.bearing(g('nav.dr').course)}` : fmt.bearing(undefined)),
-  depth: () => fmt.meters(g('nav.depth')),
-  tws: () => fmt.knots(g('wind.tws')),
-  twd: () => fmt.bearing(g('wind.twd')),
-  aws: () => fmt.knots(g('wind.aws')),
-  awa: () => fmt.relAngle(g('wind.awa')),
-  soc: () => fmt.percent(g('elec.battery.house.soc')),
-  battV: () => fmt.volts(g('elec.battery.house.voltage')),
-  airT: () => fmt.celsius(g('env.airTemp')),
+  loraCount: () => { const n = loraBoats().length; return g('node.lora') ? String(n) : '—'; },
+  loraNearest: () => { const b = nearestBoat(); return b ? `${b.name || b.mmsi} · ${b.dist.toFixed(2)} NM` : t('nessuna in vista'); },
+  cpa: () => { const b = worstCpa(); return b ? b.cpa.toFixed(2) : '—'; },
+  tcpa: () => { const b = worstCpa(); return b ? `${b.name || b.mmsi} · ${Math.round(b.tcpa / 60)} min` : '—'; },
+  loraState: () => { const l = g('node.lora'); return !l ? '—' : l.ok ? 'OK' : t('guasta'); },
+  loraTraffic: () => { const l = g('node.lora'); return l ? (Number.isFinite(l.tx) ? `tx ${l.tx} · rx ${l.rx} · rel ${l.relay ?? 0}` : '') : t('nodo non collegato'); },
+  nodeBatt: () => { const v = g('node.battery.voltage'); return Number.isFinite(v) ? v.toFixed(2) : '—'; },
+  nodeHost: () => window.NavigateNode?.host?.() || '192.168.4.1',
+  battV: () => { const v = g('node.battery.voltage'); return Number.isFinite(v) ? `${v.toFixed(2)} V` : '—'; },
   // posizione stimata (GPS perso): segnata con "≈"
   lat: () => `${g('nav.position')?.est === true ? '≈ ' : ''}${fmt.lat(g('nav.position')?.lat)}`,
   lon: () => `${g('nav.position')?.est === true ? '≈ ' : ''}${fmt.lon(g('nav.position')?.lon)}`,
@@ -218,8 +205,6 @@ const bindings = {
 };
 const bound = [...document.querySelectorAll('[data-bind]')].map((el) => [el, bindings[el.dataset.bind]]);
 
-const depthHist = [];
-const SHALLOW_MOCK_M = 5;   // solo con i dati finti: col core vale l'allarme alarm.depth (Setup → Allarmi)
 
 // Sbandamento e beccheggio in gradi (rollio > 0 = sbandata a dritta, beccheggio > 0 = prua su).
 const tilt = (rad, pos, neg) => {
@@ -227,80 +212,19 @@ const tilt = (rad, pos, neg) => {
   const d = Math.round(rad * 180 / Math.PI);
   return d === 0 ? '0°' : `${Math.abs(d)}° ${d > 0 ? pos : neg}`;
 };
-const IMU_CAL = ['da tarare', 'scarsa', 'media', 'buona'];
-// Montaggio del giroscopio (dal core): finché non è verificato con la prova lo si dice.
-let imuMount = null;
+// Nell'app il montaggio della bussola si verifica sul nodo: qui vale come verificato.
+let imuMount = window.NAVIGATE_APP ? { verified: true } : null;
 const imuCheck = () => (imuMount?.verified ? '' : ' · montaggio da verificare');
-const INSTRUMENTS = [
-  ['SOG', 'nodi', () => fmt.knots(g('nav.sog'))],
-  ['STW', 'nodi', () => fmt.knots(g('nav.stw'))],
-  [lang === 'en' ? 'Heading' : 'Prua', () => `${Number.isFinite(g('nav.heading')) ? 'vera' : Number.isFinite(g('nav.headingMagnetic')) ? 'magnetica (manca la declinazione)' : 'vera'}${imuCheck()}`,
-    () => fmt.bearing(g('nav.heading') ?? g('nav.headingMagnetic'))],
-  ['Sbandamento', () => `D = dritta · S = sinistra${imuCheck()}`, () => tilt(g('nav.roll'), lang === 'en' ? 'STBD' : 'D', lang === 'en' ? 'PORT' : 'S')],
-  ['Beccheggio', () => `prua su / giù${imuCheck()}`, () => tilt(g('nav.pitch'), lang === 'en' ? 'up' : 'su', lang === 'en' ? 'down' : 'giù')],
-  ['Accostata', '°/min · D = verso dritta', () => { const r = g('nav.rateOfTurn'); return Number.isFinite(r) ? `${Math.abs(Math.round(r * 180 / Math.PI * 60))}° ${r >= 0 ? (lang === 'en' ? 'STBD' : 'D') : (lang === 'en' ? 'PORT' : 'S')}` : '—'; }],
-  ['Taratura giroscopio', '0 = da tarare · 3 = buona', () => { const c = g('sys.imu.calibration'); return Number.isInteger(c) && c >= 0 && c <= 3 ? `${c} · ${IMU_CAL[c]}` : '—'; }],
-  ['COG', 'vera', () => fmt.bearing(g('nav.cog'))],
-  ['Profondità', 'metri', () => fmt.meters(g('nav.depth'))],
-  ['Vento reale', 'nodi', () => fmt.knots(g('wind.tws'))],
-  ['Angolo vento reale', 'D = dritta · S = sinistra', () => fmt.relShort(g('wind.twa'))],
-  ['Direzione vento', 'da', () => fmt.bearing(g('wind.twd'))],
-  ['Vento apparente', 'nodi', () => fmt.knots(g('wind.aws'))],
-  ['Angolo apparente', 'D = dritta · S = sinistra', () => fmt.relShort(g('wind.awa'))],
-  // Prestazioni sulla polare della barca (Setup → Barca), calcolate dal core
-  ['Velocità obiettivo', 'nodi · dalla polare', () => fmt.knots(g('perf.polarSpeed'))],
-  ['Polare', '% della velocità obiettivo', () => fmt.percent(g('perf.polarRatio'))],
-  ['VMG', 'nodi verso il vento (− = sottovento)', () => fmt.knots(g('perf.vmg'))],
-  ['Angolo migliore', () => {
-    const en = lang === 'en', down = Math.abs(g('perf.targetTwa')) > Math.PI / 2, sp = g('perf.targetSpeed');
-    return (down ? (en ? 'downwind' : 'di poppa') : (en ? 'upwind' : 'di bolina')) + (Number.isFinite(sp) ? ` · ${fmt.knots(sp)} ${en ? 'knots' : 'nodi'}` : '');
-  },
-    () => fmt.relShort(g('perf.targetTwa'))],
-  ['Temp. acqua', '°C', () => { const v = g('env.waterTemp'); return Number.isFinite(v) ? v.toFixed(1) : '—'; }],
-  ['Pressione', 'hPa', () => { const v = g('env.pressure'); return Number.isFinite(v) ? (v / 100).toFixed(1) : '—'; }],
-];
-const unitOf = (u) => (typeof u === 'function' ? u() : u);
-$('#inst-grid').innerHTML = INSTRUMENTS.map(([label, unit]) =>
-  `<div class="inst"><div class="t-label">${label}</div><div class="big">—</div><div class="unit">${unitOf(unit)}</div></div>`).join('');
-const instEls = [...document.querySelectorAll('#inst-grid .big')];
-const instUnits = [...document.querySelectorAll('#inst-grid .unit')];
-
-$('#energy-grid').innerHTML = `
-  <div class="e-card"><h3>Batteria servizi</h3>
-    <div class="e-big"><span id="e-soc">—</span><small>%</small></div>
-    <div class="t-bar"><i id="e-soc-bar"></i></div>
-    <div class="e-row"><span>Tensione</span><b id="e-v">—</b></div>
-    <div class="e-row"><span>Corrente</span><b id="e-a">—</b></div>
-  </div>
-  <div class="e-card"><h3>Solare</h3>
-    <div class="e-big"><span id="e-solar">—</span><small>W</small></div>
-    <div class="e-row"><span>Bilancio</span><b id="e-balance">—</b></div>
-  </div>
-  <div class="e-card"><h3>Serbatoi</h3>
-    <div class="tank"><div class="e-row"><span>Gasolio</span><b id="e-fuel">—</b></div><div class="tank-bar"><i id="e-fuel-bar"></i></div></div>
-    <div class="tank"><div class="e-row"><span>Acqua</span><b id="e-water">—</b></div><div class="tank-bar"><i id="e-water-bar"></i></div></div>
-  </div>`;
-
 function render(msg) {
   for (const [el, fn] of bound) if (fn) el.textContent = fn();
 
-  const soc = g('elec.battery.house.soc');
-  $('#soc-bar').style.width = Number.isFinite(soc) ? `${soc * 100}%` : '0';
 
   const fix = g('sys.gnss.fix');
   const est = g('nav.position')?.est === true;
   $('#sb-gps').classList.toggle('ok', !est && (fix === '3D' || fix === '2D' || (fix === undefined && g('sys.gnss.quality') > 0)));
   $('#sb-gps').classList.toggle('est', est);
 
-  const depth = g('nav.depth');
-  if (Number.isFinite(depth)) {
-    depthHist.push(depth);
-    if (depthHist.length > 120) depthHist.shift();
-    const max = Math.max(...depthHist, 10);
-    $('#depth-spark').setAttribute('d', 'M' + depthHist.map((d, i) => `${(i / 119) * 100},${(d / max) * 22 + 1}`).join('L'));
-  }
-  const depthAlarm = g('alarm.depth');
-  $('#tile-depth').classList.toggle('t-alarm', depthAlarm === undefined ? Number.isFinite(depth) && depth < SHALLOW_MOCK_M : !!depthAlarm);
+  $('#tile-cpa').classList.toggle('t-alarm', g('lora.alarm') != null);
 
   const hdgAny = g('nav.heading') ?? g('nav.headingMagnetic');
   boat.update({ heading: hdgAny, cog: g('nav.cog'), awa: g('wind.awa'), twa: g('wind.twa'), sog: g('nav.sog'), roll: g('nav.roll'), wp: { btw: g('route.btw'), name: g('route.nextWp')?.name } });
@@ -382,22 +306,6 @@ function render(msg) {
   }
 
   setSimulated(g('sim.route')?.active || g('nav.position')?.sim === true ? 'sim' : baseSim);
-  instEls.forEach((el, i) => { el.textContent = INSTRUMENTS[i][2](); });
-  instUnits.forEach((el, i) => { if (typeof INSTRUMENTS[i][1] === 'function') el.textContent = INSTRUMENTS[i][1](); });
-
-  const cur = g('elec.battery.house.current');
-  const solar = g('elec.solar.power');
-  $('#e-soc').textContent = fmt.percent(soc);
-  $('#e-soc-bar').style.width = Number.isFinite(soc) ? `${soc * 100}%` : '0';
-  $('#e-v').textContent = fmt.volts(g('elec.battery.house.voltage'));
-  $('#e-a').textContent = Number.isFinite(cur) ? `${cur >= 0 ? '+' : ''}${cur.toFixed(1)} A` : '—';
-  $('#e-solar').textContent = Number.isFinite(solar) ? Math.round(solar) : '—';
-  $('#e-balance').textContent = Number.isFinite(cur) ? (cur >= 0 ? 'In carica' : 'In scarica') : '—';
-  for (const t of ['fuel', 'water']) {
-    const v = g(`tank.${t}.level`);
-    $(`#e-${t}`).textContent = Number.isFinite(v) ? `${Math.round(v * 100)}%` : '—';
-    $(`#e-${t}-bar`).style.width = Number.isFinite(v) ? `${v * 100}%` : '0';
-  }
 }
 
 store.onUpdate(render);
@@ -412,11 +320,10 @@ startDataSource(store.apply, (st) => {
   const chip = $('#sb-source');
   if (st.kind === 'mock') {
     $('#set-source').textContent = 'Simulazione nel browser';
-    $('#set-sensors').innerHTML = '<span class="muted">nessun core collegato</span>';
     return;
   }
   coreBase = st.url.replace(/^ws/, 'http').replace(/\/api\/v1\/stream.*$/, '');
-  if (!imuMount) loadImu();
+  if (!imuMount && !st.node) loadImu();
   // simulator: true, false o null (non verificato: trattato come non reale e detto).
   const real = st.simulator === false;
   // La dimostrazione naviga sulla carta vera (Arcipelago Toscano): la carta disegnata resta
@@ -429,7 +336,6 @@ startDataSource(store.apply, (st) => {
     userdata.start();
     routesView = createRoutesView($('.view-routes:not(.view-anchor)'), { mapEl: $('#rt-map') });
     anchorView = createAnchorView($('.view-anchor'), { mapEl: $('#an-map'), coreBase: () => coreBase });
-    pilotWin = initAutopilot(document.body, { open: () => openApp('pilot'), hiddenOn: () => document.querySelector('.view-pilot')?.classList.contains('active') });
     boatsView = createBoatsView($('.view-boats'), {
       coreBase: () => coreBase,
       onUnread: (n) => { const b = $('#boats-badge'); b.hidden = !n; b.textContent = n; },
@@ -440,9 +346,9 @@ startDataSource(store.apply, (st) => {
     if (/^[0-9A-F]{8}$/.test(params.get('peer') || '')) boatsView.select(params.get('peer'));
     trafficDock();
   }
-  coreChip = () => { const n2k = st.live && Number.isFinite(g('sys.n2k.simulator')); const txt = !st.live ? 'CORE OFFLINE' : st.simulator === true ? 'CORE · SIM' : n2k ? 'CORE · N2K SIM' : real ? 'CORE' : 'CORE · ?'; if (chip.textContent !== txt) chip.textContent = txt; chip.classList.toggle('live', st.live && real && !n2k); chip.classList.toggle('sim', st.live && (!real || n2k)); };
+  coreChip = () => { const n2k = st.live && Number.isFinite(g('sys.n2k.simulator')); const txt = st.node ? (st.live ? 'NODO' : 'NODO SCOLLEGATO') : !st.live ? 'CORE OFFLINE' : st.simulator === true ? 'CORE · SIM' : n2k ? 'CORE · N2K SIM' : real ? 'CORE' : 'CORE · ?'; if (chip.textContent !== txt) chip.textContent = txt; chip.classList.toggle('live', st.live && real && !n2k); chip.classList.toggle('off', !st.live); chip.classList.toggle('sim', st.live && (!real || n2k)); };
   coreChip();
-  $('#set-source').textContent = st.simulator === true ? 'Core di bordo (simulatore NMEA attivo)' : real ? 'Core di bordo' : 'Core di bordo (stato del simulatore non verificato)';
+  $('#set-source').textContent = st.node ? `Nodo Navigate (${window.NavigateNode?.host?.() || '192.168.4.1'})` : st.simulator === true ? 'Core di bordo (simulatore NMEA attivo)' : real ? 'Core di bordo' : 'Core di bordo (stato del simulatore non verificato)';
 });
 
 // MOB e allarmi (anche nelle altre pagine). "Mostra" porta la carta sul punto MOB.
@@ -451,7 +357,7 @@ function showMob(mob) {
   if (!mob || !Number.isFinite(mob.lat)) return;
   if (realOn) realMap.center(mob.lat, mob.lon);
 }
-const safety = initSafety({ showMob, openApp, camAlarm: (a) => camPip.alarm(a) });
+const safety = initSafety({ showMob, openApp });
 // Arrivati da un'altra pagina con "Mostra" o dopo un MOB: si centra appena arriva il punto.
 if (location.hash === '#mob') {
   openApp('nav');
@@ -464,38 +370,7 @@ if (location.hash === '#mob') {
 
 // Stato dei sensori in Impostazioni.
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-// Versione installata: version.json scritto da install.sh, più la versione del core.
-async function loadVersion() {
-  const el = $('#set-version');
-  if (!el) return;
-  const get = async (u) => { try { const r = await fetch(u, { cache: 'no-store' }); return r.ok ? await r.json() : null; } catch { return null; } };
-  const [v, info] = await Promise.all([get('version.json'), get('/api/v1/info')]);
-  const when = (iso) => { const d = new Date(iso); return Number.isNaN(+d) ? '' : d.toLocaleString(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
-  const parts = [];
-  if (v?.commit) {
-    parts.push(v.commit + (v.localChanges ? (lang === 'en' ? ' + local changes' : ' + modifiche locali') : ''));
-    if (v.installed) parts.push(`${lang === 'en' ? 'installed' : 'installata il'} ${when(v.installed)}`);
-  } else parts.push(lang === 'en' ? 'not recorded (copy not installed with install.sh)' : 'non registrata (copia non installata con install.sh)');
-  if (info?.version) parts.push(`core ${info.version}`);
-  el.textContent = parts.join(' · ');
-}
-loadVersion();
 
-async function refreshSensors() {
-  if (coreBase === null || !document.querySelector('.view[data-view="settings"].active')) return;
-  const info = await fetchInfo(coreBase);
-  const el = $('#set-sensors');
-  if (!info) { el.innerHTML = '<span class="muted">core non raggiungibile</span>'; return; }
-  if (!info.sources.length) { el.innerHTML = '<span class="muted">nessun sensore configurato</span>'; return; }
-  el.innerHTML = info.sources.map((s) => {
-    const fresh = s.last_age_ms !== null && s.last_age_ms < 5000;
-    const state = !s.connected ? (s.last_error ?? 'non collegato')
-      : fresh ? `${s.sentences} frasi` : 'collegato, nessun dato';
-    return `<div class="src-item ${fresh ? 'ok' : 'err'}"><span class="dot"></span><b>${keep(s.name)}</b> · ${esc(s.kind)} · ${esc(state)}</div>`;
-  }).join('');
-}
-setInterval(refreshSensors, 2000);
-document.querySelectorAll('.dock-btn').forEach((b) => b.addEventListener('click', () => setTimeout(refreshSensors, 0)));
 
 // Aggiorna anche senza messaggi, così i dati scaduti diventano "—".
 setInterval(() => render({ values: {} }), 2000);
@@ -507,3 +382,16 @@ async function loadImu() {
 }
 // Montaggio cambiato dal Setup: le scritte "da verificare" si aggiornano.
 setInterval(loadImu, 60000);
+
+// ---------- Indirizzo del nodo (Impostazioni) ----------
+{
+  const inp = $('#node-host');
+  if (inp) {
+    inp.value = window.NavigateNode?.host?.() || '192.168.4.1';
+    inp.addEventListener('change', () => {
+      const v = inp.value.trim() || '192.168.4.1';
+      inp.value = v;
+      window.NavigateNode?.setHost?.(v);
+    });
+  }
+}

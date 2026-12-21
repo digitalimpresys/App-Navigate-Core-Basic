@@ -26,7 +26,6 @@ In locale (Node 24): `npm ci`, poi `npx cap sync` e `npx cap open android` o `np
 
 ## Stato
 
-Scheletro 0.1.0: app, collegamento al nodo, plancia con barche LoRa e allarme di collisione.
-Da fare: togliere le parti che non servono alla versione base (pannello elettrico, relè, luci,
-strumenti, telecamere), chat, MOB e ancora sul nodo, allarmi con suono anche a schermo spento,
-carte offline, Bluetooth/USB.
+0.1.0: plancia (velocità, prua, sbandamento, bussola/strada/radar), carta con barche LoRa, allarme di collisione, chat LoRa, carteggio, ancora, impostazioni con indirizzo del nodo. Già tolti: pannello elettrico, relè, luci, strumenti, pilota, telecamere, giornale, Setup del core.
+Da fare: MOB e ancora sul nodo (oggi parlano con le API del core), allarmi con suono anche a schermo spento,
+carte offline, Bluetooth/USB. Per ora si pubblica solo per Android (iOS resta pronto ma non si compila).

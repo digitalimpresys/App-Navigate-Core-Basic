@@ -1,4 +1,4 @@
-name: Build
+name: Build Android
 
 on:
   push:
@@ -29,19 +29,3 @@ jobs:
           name: navigate-core-basic-android-debug
           path: android/app/build/outputs/apk/debug/*.apk
 
-  ios:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci
-      - run: npx cap sync ios
-      - name: Compilazione per il simulatore (senza firma)
-        working-directory: ios/App
-        run: >
-          xcodebuild -project App.xcodeproj -scheme App -configuration Debug
-          -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
-          CODE_SIGNING_ALLOWED=NO build

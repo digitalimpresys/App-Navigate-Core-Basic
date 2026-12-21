@@ -136,7 +136,7 @@ export function createBoat(container) {
   </svg>
   <div class="cw-name" data-i18n-skip hidden></div>
   <svg class="cw-tri" viewBox="-10 -9 20 18" hidden><path d="M-9,-8 h18 l-9,15 z"/></svg>
-  <div class="boat-legend"><span><i style="background:var(--app-wind)"></i>Vento apparente</span><span><i style="background:var(--true-wind)"></i>Vento reale</span></div>`;
+  `;  // Navigate Core Basic: niente strumenti del vento, niente legenda
 
   const $ = (id) => container.querySelector('#' + id);
   const el = {
