@@ -47,7 +47,9 @@ try { Object.assign(layersOn, JSON.parse(localStorage.getItem('nc.layers') || '{
 // Il Setup → Mappe decide quali livelli si possono usare a bordo (tutti, se non dice niente);
 // ogni schermo poi accende e spegne quelli permessi dalla scheda Mappe di Rotte.
 const layersAvail = {};
-export const layerAvailable = (id) => layersAvail[id] !== false;
+// Nell'app ci sono solo i livelli che arrivano da internet (i segnali OpenSeaMap): profondità e
+// linee di profondità le prepara il Raspberry.
+export const layerAvailable = (id) => layersAvail[id] !== false && (!IN_APP || !!LAYERS.find((l) => l.id === id)?.online);
 const isOn = (id) => layerAvailable(id) && !!layersOn[id];
 fetch('/api/v1/setup', { cache: 'no-store' }).then((r) => r.json()).then((c) => {
   const l = c?.maps?.layers || {};

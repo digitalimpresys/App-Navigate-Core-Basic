@@ -26,6 +26,7 @@ const fmtLon = (v) => `${Math.abs(v).toFixed(5)}° ${v >= 0 ? 'E' : 'W'}`;
 import { ask, confirmBox } from './dialogs.js';
 import { keep, lang } from './i18n.js';
 import { createMeteo } from './meteo.js';
+const APP = !!window.NAVIGATE_APP;   // app Navigate Core Junior: dati e carte dal nodo
 export { ask, confirmBox };
 
 export function createRoutesView(root, { mapEl }) {
@@ -381,7 +382,7 @@ export function createRoutesView(root, { mapEl }) {
     const dur = t0 && t1 ? Math.round((t1 - t0) / 60) : 0;
     return `<div class="rt-card"><div class="rt-title">Traccia registrata</div>
       <div class="rt-sub">${trk.pts.length} punti · ${fmtNm(nm)} NM${dur ? ` · ${Math.floor(dur / 60)} h ${dur % 60} min` : ''}</div>
-      <div class="rt-sub">Il core registra un punto ogni 25 m, anche con lo schermo spento.</div>
+      <div class="rt-sub">${APP ? 'Il nodo' : 'Il core'} registra un punto ogni 25 m, anche con lo schermo spento.</div>
       <div class="rt-btns">
         <button class="set-btn" data-act="trk-show">${trk.show ? 'Nascondi sulla carta' : 'Mostra sulla carta'}</button>
         <a class="set-btn" href="/api/track.gpx" download>Scarica GPX</a>
@@ -391,10 +392,10 @@ export function createRoutesView(root, { mapEl }) {
   function renderMaps() {
     return `<div class="rt-card"><div class="rt-title">Mappa di sfondo</div>
       ${TILE_SOURCES.map(([k, l]) => `<label class="rt-radio"><input type="radio" name="tiles" value="${k}" ${map.source() === k ? 'checked' : ''}> ${l}</label>`).join('')}
-      <div class="rt-sub">La mappa vettoriale si scarica nel Raspberry con scarica-mappa.py, quella a immagini va in /var/lib/navigate/tiles (z/x/y.jpg). Le mappe di sfondo non sono carte nautiche.</div></div>
+      <div class="rt-sub">${APP ? 'Le carte offline sono sulla scheda SD del nodo, nella cartella tiles (z/x/y.jpg), preparate con Navigate-carte. Le mappe di sfondo non sono carte nautiche.' : 'La mappa vettoriale si scarica nel Raspberry con scarica-mappa.py, quella a immagini va in /var/lib/navigate/tiles (z/x/y.jpg). Le mappe di sfondo non sono carte nautiche.'}</div></div>
       <div class="rt-card"><div class="rt-title">Livelli sopra la mappa</div>
       ${LAYERS.filter((l) => layerAvailable(l.id)).map((l) => `<label class="rt-radio"><input type="checkbox" name="layer" value="${l.id}" ${layerOn(l.id) ? 'checked' : ''}> ${l.name}</label>`).join('') || '<div class="rt-sub">Nessun livello attivo: si scelgono nel Setup → Mappe.</div>'}
-      <div class="rt-sub">Profondità e linee di profondità le prepara il Raspberry per la tua zona (scarica-livelli.py); i segnali con "Offline" arrivano dal Raspberry, altrimenti da internet. Non sono cartografia ufficiale: la griglia delle profondità è di circa 100 m, a bordo resta necessaria la carta nautica.</div></div>`;
+      <div class="rt-sub">${APP ? 'I segnali OpenSeaMap arrivano da internet. Non sono cartografia ufficiale: a bordo resta necessaria la carta nautica.' : 'Profondità e linee di profondità le prepara il Raspberry per la tua zona (scarica-livelli.py); i segnali con "Offline" arrivano dal Raspberry, altrimenti da internet. Non sono cartografia ufficiale: la griglia delle profondità è di circa 100 m, a bordo resta necessaria la carta nautica.'}</div></div>`;
   }
 
   const panel = $('#rt-panel', root);
@@ -412,7 +413,7 @@ export function createRoutesView(root, { mapEl }) {
     root.querySelectorAll('[data-act="tab"]').forEach((b) => b.classList.toggle('on', b.dataset.id === tab));
     if (tab === 'meteo' || tab === 'plan') { meteo.render(tab); updateMap(); return; }
     meteo.hide();
-    panel.innerHTML = (userdata.ready() ? '' : '<div class="rt-hint">Caricamento di waypoint e rotte dal core…</div>') + (tab === 'wp' ? renderWp() : tab === 'rt' ? renderRoutes() : tab === 'trk' ? renderTrack() : renderMaps());
+    panel.innerHTML = (userdata.ready() ? '' : `<div class="rt-hint">Caricamento di waypoint e rotte dal ${APP ? 'nodo' : 'core'}…</div>`) + (tab === 'wp' ? renderWp() : tab === 'rt' ? renderRoutes() : tab === 'trk' ? renderTrack() : renderMaps());
     panel.querySelectorAll('input[name="tiles"]').forEach((i) => i.addEventListener('change', () => map.setSource(i.value)));
     panel.querySelectorAll('input[name="layer"]').forEach((i) => i.addEventListener('change', () => setLayer(i.value, i.checked)));
     updateMap();
