@@ -3,6 +3,8 @@
 // che manda il core Linux (unità SI: m/s, radianti). Le barche LoRa finiscono in ais.targets con
 // src 'lora', come fa il core quando ha una Heltec collegata.
 
+import { option } from './options.js';
+
 const KN = 1 / 1.943844;
 const D2R = Math.PI / 180;
 const POLL_MS = 1000;
@@ -18,7 +20,7 @@ export function nodeValues(s) {
     if (o.cogValid) v['nav.cog'] = (o.cog ?? 0) * D2R;
   }
   // Bussola BNO08x (sul nodo o via ESP-NOW): prua e sbandamento.
-  if (s.att) {
+  if (s.att && option('compass')) {
     v['nav.heading'] = s.att.hdg * D2R;
     v['nav.roll'] = s.att.roll * D2R;
     v['nav.pitch'] = s.att.pitch * D2R;

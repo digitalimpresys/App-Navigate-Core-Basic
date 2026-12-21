@@ -17,7 +17,7 @@
     <!-- Barra di stato -->
     <header class="statusbar">
       <div class="sb-left">
-        <span class="brand"><span class="brand-mark"></span>Navigate</span>
+        <span class="brand" data-i18n-skip><span class="brand-mark"></span>Navigate Core Junior</span>
         <span class="chip" id="sb-gps"><span class="dot"></span><span data-bind="gnss">GPS —</span></span>
         <span class="chip chip-mock" id="sb-source" title="Sorgente dati">SIMULAZIONE</span>
       </div>
@@ -155,6 +155,11 @@
 
 
 
+      <!-- ===== App: Strumenti (NMEA 2000, opzionale) ===== -->
+      <section class="view view-instruments" data-view="instruments">
+        <div class="inst-grid" id="inst-grid"></div>
+      </section>
+
       <!-- ===== App: Ancora ===== -->
       <section class="view view-routes view-anchor" data-view="anchor">
         <div class="rt-map" id="an-map">
@@ -195,6 +200,32 @@
       <section class="view view-settings" data-view="settings">
         <div class="settings">
           <h2>Impostazioni</h2>
+          <h3 class="set-group">Barca</h3>
+          <div class="set-row">
+            <span>Nome della barca<br><span class="muted">si salva nel nodo e lo vedono le altre barche LoRa</span></span>
+            <input class="set-input" id="boat-name" maxlength="15" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="set-row">
+            <span>Tipo di barca<br><span class="muted">cambia il disegno della barca</span></span>
+            <div class="seg" id="kind-seg">
+              <button data-kind="sail">A vela</button>
+              <button data-kind="motor">A motore</button>
+            </div>
+          </div>
+          <h3 class="set-group">Opzionali</h3>
+          <label class="set-row set-check">
+            <span>Bussola<br><span class="muted">BNO08x sul nodo o giroscopio Esp-Now: prua e sbandamento</span></span>
+            <input type="checkbox" data-opt="compass">
+          </label>
+          <label class="set-row set-check">
+            <span>NMEA 2000<br><span class="muted">strumenti di bordo attraverso un ESP32 con modulo CAN: compare Strumenti nel menu</span></span>
+            <input type="checkbox" data-opt="n2k">
+          </label>
+          <label class="set-row set-check">
+            <span>AIS<br><span class="muted">ricevitore AIS collegato: compare AIS nel menu</span></span>
+            <input type="checkbox" data-opt="ais">
+          </label>
+          <h3 class="set-group">Schermo e collegamento</h3>
           <div class="set-row">
             <span>Tema</span>
             <div class="seg" id="theme-seg">
@@ -230,13 +261,16 @@
       <button class="dock-btn active" data-app="nav">
         <svg viewBox="0 0 24 24" class="ic"><path d="M12 2l7 19-7-4-7 4z"/></svg><span>Navigazione</span>
       </button>
+      <button class="dock-btn" data-app="instruments" id="dock-inst" hidden>
+        <svg viewBox="0 0 24 24" class="ic"><path d="M12 14l4-5"/><path d="M3.5 18a9 9 0 1 1 17 0"/></svg><span>Strumenti</span>
+      </button>
       <button class="dock-btn" data-app="routes">
         <svg viewBox="0 0 24 24" class="ic"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg><span>Carteggio</span>
       </button>
       <button class="dock-btn" data-app="boats" id="dock-lora">
         <svg viewBox="0 0 24 24" class="ic"><path d="M12 20v-8"/><circle cx="12" cy="10" r="2"/><path d="M8 6a6 6 0 0 0 0 8M16 6a6 6 0 0 1 0 8M5 3a10 10 0 0 0 0 14M19 3a10 10 0 0 1 0 14"/></svg><span>LoRa</span><i class="dock-badge" id="boats-badge" hidden></i>
       </button>
-      <button class="dock-btn" data-app="ais" id="dock-ais">
+      <button class="dock-btn" data-app="ais" id="dock-ais" hidden>
         <svg viewBox="0 0 24 24" class="ic"><path d="M3 16h18l-3 4H6z"/><path d="M7 16v-4h9l2 4M10 12V8h4v4"/></svg><span>AIS</span><i class="dock-badge" id="ais-badge" hidden></i>
       </button>
       <button class="dock-btn" data-app="anchor">

@@ -15,6 +15,8 @@ import { createAisView } from './aisview.js';
 import * as userdata from './userdata.js';
 import { confirmBox, notice } from './dialogs.js';
 import { initDemo } from './demo.js';
+import { option, setOption, watchOptions } from './options.js';
+import { boatKind, setBoatKind } from './boatkind.js';
 // Navigate Core Basic: niente luci di navigazione comandate, le vele restano alzate nel disegno.
 const sailsUp = () => true;
 import { createHeel, createHighway, createRadar, createPager } from './navviews.js';
@@ -83,6 +85,7 @@ if (params.get('app')) openApp(params.get('app'));
 
 // ---------- LoRa e AIS nel dock: solo le fonti accese in Setup → Traffico ----------
 async function trafficDock() {
+  if (window.NAVIGATE_APP) return;   // nell'app LoRa c'è sempre, AIS e Strumenti seguono gli opzionali
   let tr = null;
   try { tr = (await (await fetch(`${coreBase}/api/v1/setup`, { cache: 'no-store', signal: AbortSignal.timeout(5000) })).json()).traffic || {}; } catch { return; }
   for (const [k, id] of [['lora', '#dock-lora'], ['ais', '#dock-ais']]) {
@@ -215,7 +218,25 @@ const tilt = (rad, pos, neg) => {
 // Nell'app il montaggio della bussola si verifica sul nodo: qui vale come verificato.
 let imuMount = window.NAVIGATE_APP ? { verified: true } : null;
 const imuCheck = () => (imuMount?.verified ? '' : ' · montaggio da verificare');
+// Strumenti (opzionale NMEA 2000): i valori arrivano dal nodo quando il ponte ESP32-CAN li manda.
+const INSTRUMENTS = [
+  ['Profondità', 'metri', () => fmt.meters(g('nav.depth'))],
+  ['Velocità sull\'acqua', 'nodi · STW', () => fmt.knots(g('nav.stw'))],
+  ['Vento reale', 'nodi', () => fmt.knots(g('wind.tws'))],
+  ['Direzione vento', 'da', () => fmt.bearing(g('wind.twd'))],
+  ['Vento apparente', 'nodi', () => fmt.knots(g('wind.aws'))],
+  ['Angolo apparente', 'D = dritta · S = sinistra', () => fmt.relShort(g('wind.awa'))],
+  ['Temp. acqua', '°C', () => { const v = g('env.waterTemp'); return Number.isFinite(v) ? v.toFixed(1) : '—'; }],
+  ['Temp. aria', '°C', () => { const v = g('env.airTemp'); return Number.isFinite(v) ? v.toFixed(1) : '—'; }],
+  ['Pressione', 'hPa', () => { const v = g('env.pressure'); return Number.isFinite(v) ? (v / 100).toFixed(1) : '—'; }],
+  ['Batteria servizi', 'volt', () => fmt.volts(g('elec.battery.house.voltage'))],
+];
+$('#inst-grid').innerHTML = INSTRUMENTS.map(([label, unit]) =>
+  `<div class="inst"><div class="t-label">${label}</div><div class="big">—</div><div class="unit">${unit}</div></div>`).join('');
+const instEls = [...document.querySelectorAll('#inst-grid .big')];
+
 function render(msg) {
+  instEls.forEach((el, i) => { el.textContent = INSTRUMENTS[i][2](); });
   for (const [el, fn] of bound) if (fn) el.textContent = fn();
 
 
@@ -394,4 +415,30 @@ setInterval(loadImu, 60000);
       window.NavigateNode?.setHost?.(v);
     });
   }
+}
+
+// ---------- Barca e opzionali (Impostazioni) ----------
+{
+  const nameEl = $('#boat-name');
+  fetch('/api/config', { cache: 'no-store' }).then((r) => r.json()).then((c) => { if (nameEl && document.activeElement !== nameEl) nameEl.value = c?.name || ''; }).catch(() => {});
+  nameEl?.addEventListener('change', async () => {
+    const v = nameEl.value.trim().slice(0, 15);
+    nameEl.value = v;
+    try {
+      const r = await fetch('/api/config', { method: 'POST', body: new URLSearchParams({ name: v }), signal: AbortSignal.timeout(6000) });
+      if (!r.ok) throw new Error(r.status);
+    } catch { notice(t('Nome non salvato'), t('Il nodo non risponde: riprova quando il telefono è collegato alla sua WiFi.')); }
+  });
+  const showKind = () => document.querySelectorAll('#kind-seg button').forEach((b) => b.classList.toggle('on', b.dataset.kind === boatKind()));
+  document.querySelectorAll('#kind-seg button').forEach((b) => b.addEventListener('click', () => { setBoatKind(b.dataset.kind); showKind(); }));
+  showKind();
+  document.querySelectorAll('[data-opt]').forEach((i) => i.addEventListener('change', () => setOption(i.dataset.opt, i.checked)));
+  watchOptions((o) => {
+    document.querySelectorAll('[data-opt]').forEach((i) => { i.checked = !!o[i.dataset.opt]; });
+    $('#dock-inst').hidden = !o.n2k;
+    $('#dock-ais').hidden = !o.ais;
+    const act = document.querySelector('.dock-btn.active')?.dataset.app;
+    if ((act === 'instruments' && !o.n2k) || (act === 'ais' && !o.ais)) openApp('nav');
+    if (!o.compass) store.apply({ type: 'delta', ts: Date.now(), values: { 'nav.heading': null, 'nav.roll': null, 'nav.pitch': null } });
+  });
 }

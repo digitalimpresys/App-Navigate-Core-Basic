@@ -6,12 +6,21 @@ let kind = 'sail';
 try { if (localStorage.getItem(KEY) === 'motor') kind = 'motor'; } catch { /* storage non disponibile */ }
 
 export const boatKind = () => kind;
+const watchers = new Set();
+/** App Navigate Core Junior: a vela o a motore si sceglie nelle Impostazioni e vale su questo telefono. */
+export function setBoatKind(k) {
+  kind = k === 'motor' ? 'motor' : 'sail';
+  try { localStorage.setItem(KEY, kind); } catch { /* niente */ }
+  for (const cb of watchers) cb(kind);
+}
 
 /** Chiama cb(kind) subito e a ogni cambio. ?barca=motore|vela per provare senza core. */
 export function watchBoatKind(cb) {
   const forced = new URLSearchParams(location.search).get('barca');
   if (forced) { kind = /^mot/.test(forced) ? 'motor' : 'sail'; cb(kind); return; }
   cb(kind);
+  watchers.add(cb);
+  if (window.NAVIGATE_APP) return;
   const check = async () => {
     try {
       const r = await fetch('/api/v1/info', { cache: 'no-store' });
