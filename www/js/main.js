@@ -82,6 +82,33 @@ function openApp(name) {
   if (name === 'nav') realMap?.redraw();
 }
 document.querySelectorAll('.dock-btn').forEach((b) => b.addEventListener('click', () => openApp(b.dataset.app)));
+
+// Menu flottante a scomparsa: la linguetta lo apre, si richiude dopo la scelta o dopo 6 s.
+{
+  const dock = $('#dock'), handle = $('#dock-handle');
+  let timer = null;
+  const close = () => { clearTimeout(timer); dock.classList.remove('open'); };
+  const arm = () => { clearTimeout(timer); timer = setTimeout(close, 6000); };
+  const open = () => { dock.classList.add('open'); arm(); };
+  handle.addEventListener('click', open);
+  dock.addEventListener('pointerdown', arm);
+  dock.addEventListener('scroll', arm, { passive: true });
+  dock.querySelectorAll('.dock-btn').forEach((b) => b.addEventListener('click', () => setTimeout(close, 250)));
+  document.addEventListener('pointerdown', (e) => { if (dock.classList.contains('open') && !dock.contains(e.target) && !handle.contains(e.target)) close(); }, true);
+  // Un trascinamento verso l'alto dal bordo basso dello schermo apre il menu.
+  let y0 = null;
+  document.addEventListener('touchstart', (e) => { const t = e.touches[0]; y0 = t && t.clientY > innerHeight - 28 ? t.clientY : null; }, { passive: true });
+  document.addEventListener('touchmove', (e) => { if (y0 !== null && y0 - e.touches[0].clientY > 30) { y0 = null; open(); } }, { passive: true });
+  // La linguetta dice dove si è e porta il numero dei messaggi non letti.
+  const label = () => {
+    const act = document.querySelector('.dock-btn.active span');
+    $('#dock-handle-l').textContent = act ? act.textContent : '';
+    const n = [$('#boats-badge'), $('#ais-badge')].filter((x) => x && !x.hidden).reduce((a, x) => a + (+x.textContent || 0), 0);
+    $('#dock-handle-badge').hidden = !n; $('#dock-handle-badge').textContent = n;
+  };
+  new MutationObserver(label).observe(dock, { subtree: true, attributes: true, childList: true, characterData: true });
+  label();
+}
 if (params.get('app')) openApp(params.get('app'));
 
 // ---------- LoRa e AIS nel dock: solo le fonti accese in Setup → Traffico ----------
