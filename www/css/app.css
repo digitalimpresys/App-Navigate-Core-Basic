@@ -1045,3 +1045,9 @@ body.osk-open .setup-list { padding-bottom: 340px; }
 .settings .set-group { margin: 18px 4px 6px; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted, #8a97a6); }
 .set-check { cursor: pointer; }
 .set-check input[type="checkbox"] { width: 26px; height: 26px; accent-color: var(--accent, #3ba7ff); flex: none; }
+.set-pair { display: flex; align-items: center; gap: 8px; color: var(--muted, #8a97a6); }
+.set-num { width: 90px; }
+select.set-input { min-width: 240px; }
+#cfg-range button { white-space: nowrap; padding-left: 12px; padding-right: 12px; }
+/* Impostazioni più lunghe dello schermo: si scorrono */
+.view-settings { place-items: start center; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 32px; }

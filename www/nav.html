@@ -212,6 +212,35 @@
               <button data-kind="motor">A motore</button>
             </div>
           </div>
+          <label class="set-row set-check">
+            <span>Condividi la mia posizione<br><span class="muted">le altre barche LoRa ti vedono e hanno l'allarme di abbordo su di te</span></span>
+            <input type="checkbox" data-cfg="share">
+          </label>
+          <h3 class="set-group">Allarme di abbordo (nel nodo)</h3>
+          <div class="set-row">
+            <span>Profilo<br><span class="muted" id="prof-hint">—</span></span>
+            <select class="set-input" id="cfg-profile">
+              <option value="0">Porto e acque ristrette</option>
+              <option value="1">Costiero</option>
+              <option value="2">Mare aperto</option>
+              <option value="3">Notte o scarsa visibilità</option>
+              <option value="4">Personalizzato</option>
+            </select>
+          </div>
+          <div class="set-row" id="cfg-custom" hidden>
+            <span>Passaggio a meno di / entro<br><span class="muted">CPA in miglia (0,02-5) e tempo in minuti (1-60)</span></span>
+            <span class="set-pair"><input class="set-input set-num" id="cfg-cpa" type="number" min="0.02" max="5" step="0.01" inputmode="decimal"> NM <input class="set-input set-num" id="cfg-tcpa" type="number" min="1" max="60" step="1" inputmode="numeric"> min</span>
+          </div>
+          <div class="set-row">
+            <span>Raggio di controllo<br><span class="muted">barche più lontane non danno allarme</span></span>
+            <div class="seg" id="cfg-range">
+              <button data-v="3">3 NM</button><button data-v="6">6 NM</button><button data-v="12">12 NM</button><button data-v="0">Nessun limite</button>
+            </div>
+          </div>
+          <label class="set-row set-check">
+            <span>Cicalino del nodo<br><span class="muted">suona sul nodo anche con il telefono spento</span></span>
+            <input type="checkbox" data-cfg="sound">
+          </label>
           <h3 class="set-group">Opzionali</h3>
           <label class="set-row set-check">
             <span>Bussola<br><span class="muted">BNO08x sul nodo o giroscopio Esp-Now: prua e sbandamento</span></span>

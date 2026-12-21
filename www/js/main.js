@@ -16,6 +16,7 @@ import * as userdata from './userdata.js';
 import { confirmBox, notice } from './dialogs.js';
 import { initDemo } from './demo.js';
 import { option, setOption, watchOptions } from './options.js';
+import { startAppNav } from './appnav.js';
 import { boatKind, setBoatKind } from './boatkind.js';
 // Navigate Core Basic: niente luci di navigazione comandate, le vele restano alzate nel disegno.
 const sailsUp = () => true;
@@ -422,14 +423,48 @@ setInterval(loadImu, 60000);
 // ---------- Barca e opzionali (Impostazioni) ----------
 {
   const nameEl = $('#boat-name');
-  fetch('/api/config', { cache: 'no-store' }).then((r) => r.json()).then((c) => { if (nameEl && document.activeElement !== nameEl) nameEl.value = c?.name || ''; }).catch(() => {});
+  // Impostazioni che vivono nel nodo: si leggono da /api/config e si salvano una alla volta.
+  const PROFILES = [[0.05, 2], [0.1, 5], [0.5, 10], [1, 20]];
+  let cfg = null;
+  const nf = (v) => Number(v).toLocaleString(LOCALE, { maximumFractionDigits: 2 });
+  function showCfg() {
+    if (!cfg) return;
+    if (nameEl && document.activeElement !== nameEl) nameEl.value = cfg.name || '';
+    document.querySelectorAll('[data-cfg]').forEach((i) => { i.checked = cfg[i.dataset.cfg] !== false; });
+    const prof = Number.isInteger(cfg.alarmProfile) ? cfg.alarmProfile : 1;
+    $('#cfg-profile').value = String(prof);
+    $('#cfg-custom').hidden = prof !== 4;
+    if (document.activeElement !== $('#cfg-cpa')) $('#cfg-cpa').value = cfg.alarmCpa ?? 0.1;
+    if (document.activeElement !== $('#cfg-tcpa')) $('#cfg-tcpa').value = cfg.alarmTcpa ?? 5;
+    const [cpa, tcpa] = prof === 4 ? [cfg.alarmCpa ?? 0.1, cfg.alarmTcpa ?? 5] : PROFILES[prof];
+    $('#prof-hint').textContent = `allarme se un'altra barca passerà a meno di ${nf(cpa)} NM (${Math.round(cpa * 1852)} m) entro ${tcpa} min`;
+    document.querySelectorAll('#cfg-range button').forEach((b) => b.classList.toggle('on', +b.dataset.v === +cfg.alarmRange));
+  }
+  async function loadCfg() {
+    try { cfg = await (await fetch('/api/config', { cache: 'no-store', signal: AbortSignal.timeout(6000) })).json(); showCfg(); } catch { /* nodo non raggiungibile */ }
+  }
+  async function saveCfg(fields) {
+    try {
+      const r = await fetch('/api/config', { method: 'POST', body: new URLSearchParams(fields), signal: AbortSignal.timeout(6000) });
+      if (!r.ok) throw new Error(r.status);
+      Object.assign(cfg || (cfg = {}), Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, k === 'share' || k === 'sound' ? v === '1' : k === 'name' ? v : +v])));
+      showCfg();
+    } catch {
+      notice(t('Impostazione non salvata'), t('Il nodo non risponde: riprova quando il telefono è collegato alla sua WiFi.'));
+      loadCfg();
+    }
+  }
+  loadCfg();
+  document.querySelectorAll('.dock-btn[data-app="settings"]').forEach((b) => b.addEventListener('click', loadCfg));
+  document.querySelectorAll('[data-cfg]').forEach((i) => i.addEventListener('change', () => saveCfg({ [i.dataset.cfg]: i.checked ? '1' : '0' })));
+  $('#cfg-profile').addEventListener('change', (e) => saveCfg({ alarmProfile: e.target.value }));
+  $('#cfg-cpa').addEventListener('change', (e) => { const v = Math.min(5, Math.max(0.02, +e.target.value || 0.1)); saveCfg({ alarmCpa: v.toFixed(2) }); });
+  $('#cfg-tcpa').addEventListener('change', (e) => { const v = Math.min(60, Math.max(1, Math.round(+e.target.value || 5))); saveCfg({ alarmTcpa: String(v) }); });
+  document.querySelectorAll('#cfg-range button').forEach((b) => b.addEventListener('click', () => saveCfg({ alarmRange: b.dataset.v })));
   nameEl?.addEventListener('change', async () => {
     const v = nameEl.value.trim().slice(0, 15);
     nameEl.value = v;
-    try {
-      const r = await fetch('/api/config', { method: 'POST', body: new URLSearchParams({ name: v }), signal: AbortSignal.timeout(6000) });
-      if (!r.ok) throw new Error(r.status);
-    } catch { notice(t('Nome non salvato'), t('Il nodo non risponde: riprova quando il telefono è collegato alla sua WiFi.')); }
+    saveCfg({ name: v });
   });
   const showKind = () => document.querySelectorAll('#kind-seg button').forEach((b) => b.classList.toggle('on', b.dataset.kind === boatKind()));
   document.querySelectorAll('#kind-seg button').forEach((b) => b.addEventListener('click', () => { setBoatKind(b.dataset.kind); showKind(); }));
@@ -444,3 +479,6 @@ setInterval(loadImu, 60000);
     if (!o.compass) store.apply({ type: 'delta', ts: Date.now(), values: { 'nav.heading': null, 'nav.roll': null, 'nav.pitch': null } });
   });
 }
+
+// Navigazione verso la destinazione calcolata dal telefono (nel Linux la calcola il core).
+if (window.NAVIGATE_APP) startAppNav();
