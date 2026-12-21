@@ -13,7 +13,14 @@ const D2R = Math.PI / 180;
 const TILE = 256;
 const MOVING_MS = 0.5 * 0.514444;   // sotto mezzo nodo il COG non dice dove punta la barca
 
-export const TILE_SOURCES = [
+// Nell'app (Navigate Core Junior) le mappe offline sono quelle della scheda SD del nodo
+// (repository Navigate-carte, stessa cartella /tiles della T-Deck); la mappa vettoriale non c'è.
+const IN_APP = typeof window !== 'undefined' && !!window.NAVIGATE_APP;
+export const TILE_SOURCES = IN_APP ? [
+  ['online', 'Online (OpenStreetMap, serve internet)'],
+  ['offline', 'Scheda SD del nodo (carte offline)'],
+  ['none', 'Nessuna (sfondo semplice)'],
+] : [
   ['online', 'Online (OpenStreetMap, serve internet)'],
   ['vector', 'Vettoriale (mappa nel Raspberry, nitida a ogni zoom)'],
   ['offline', 'Offline (mappe a immagini nel Raspberry)'],
@@ -71,6 +78,18 @@ const yToLat = (y, z) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / world(z)))) 
 const instances = new Set();
 let src = 'online';
 try { src = localStorage.getItem('nc.tiles') || 'online'; } catch { /* ignorato */ }
+if (IN_APP && src === 'vector') src = 'offline';
+// Prima apertura dell'app: la mappa scelta nel nodo (0 online, 1 scheda SD, 2 nessuna).
+if (IN_APP) {
+  let saved = null;
+  try { saved = localStorage.getItem('nc.tiles'); } catch { /* ignorato */ }
+  if (!saved) {
+    fetch('/api/config', { cache: 'no-store' }).then((r) => r.json()).then((c) => {
+      const s = ['online', 'offline', 'none'][c?.tiles];
+      if (s && s !== src) setTileSource(s);
+    }).catch(() => { /* nodo non raggiungibile: resta online */ });
+  }
+}
 export function setTileSource(s) {
   src = s;
   try { localStorage.setItem('nc.tiles', s); } catch { /* ignorato */ }
@@ -224,9 +243,16 @@ export function createMap(container, opts = {}) {
       e.img.onload = () => { e.ok = true; end(); };
       e.img.onerror = () => { e.bad = true; e.t = Date.now(); end(); };
       setTimeout(() => { if (!done) { e.bad = true; e.t = Date.now(); e.img.src = ''; end(); } }, 10000);
-      e.img.src = url;
+      // Nell'app i tasselli della SD arrivano dal nodo attraverso il telefono (WiFi del nodo).
+      if (IN_APP && (url.startsWith('/tiles/') || url.startsWith('/layers/')) && window.NavigateNode?.image) {
+        window.NavigateNode.image(url).then((u) => { e.blob = u; e.img.src = u; }, () => e.img.onerror());
+      } else e.img.src = url;
       tiles.set(url, e);
-      if (tiles.size > 500) tiles.delete(tiles.keys().next().value);
+      if (tiles.size > 500) {
+        const old = tiles.keys().next().value;
+        if (tiles.get(old)?.blob) URL.revokeObjectURL(tiles.get(old).blob);
+        tiles.delete(old);
+      }
     }
     // un livello che manca (zona non scaricata, niente segnali) non fa scattare l'avviso "mappa non disponibile"
     if (e.bad) { if (!layer) missing++; } else if (!e.ok) waiting++;

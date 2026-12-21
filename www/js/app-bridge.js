@@ -15,6 +15,23 @@
     setHost(h) { try { localStorage.setItem(HOST_KEY, h); } catch { /* ignorato */ } P.NodeLink?.setHost({ host: h }); },
   };
 
+  // Un'immagine del nodo (tasselli della SD): torna un indirizzo blob: da mettere in <img>.
+  window.NavigateNode.image = async (path) => {
+    let b64, type = 'image/jpeg';
+    if (P.NodeLink) {
+      const r = await P.NodeLink.request({ method: 'GET', path, binary: true });
+      if (r.status !== 200) throw new Error(`HTTP ${r.status}`);
+      b64 = r.base64; type = r.contentType || type;
+    } else {
+      const r = await P.CapacitorHttp.request({ method: 'GET', url: `http://${nodeHost()}${path}`, responseType: 'blob', connectTimeout: 3000, readTimeout: 8000 });
+      if (r.status !== 200) throw new Error(`HTTP ${r.status}`);
+      b64 = r.data;
+    }
+    const bin = atob(b64), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return URL.createObjectURL(new Blob([u8], { type }));
+  };
+
   async function send(method, path, type, body) {
     if (P.NodeLink) return P.NodeLink.request({ method, path, contentType: type, body });
     const r = await P.CapacitorHttp.request({

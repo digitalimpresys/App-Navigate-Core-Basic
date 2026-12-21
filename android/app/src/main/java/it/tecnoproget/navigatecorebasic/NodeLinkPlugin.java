@@ -13,7 +13,10 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import android.util.Base64;
+
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
@@ -90,6 +93,7 @@ public class NodeLinkPlugin extends Plugin {
         String path = call.getString("path", "/");
         String type = call.getString("contentType");
         String body = call.getString("body");
+        boolean binary = Boolean.TRUE.equals(call.getBoolean("binary", false));
         pool.execute(() -> {
             HttpURLConnection conn = null;
             try {
@@ -107,6 +111,22 @@ public class NodeLinkPlugin extends Plugin {
                 }
                 int status = conn.getResponseCode();
                 InputStream in = status >= 400 ? conn.getErrorStream() : conn.getInputStream();
+                JSObject r = new JSObject();
+                if (binary) {
+                    ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                    if (in != null) {
+                        try (InputStream is = in) {
+                            byte[] buf = new byte[8192];
+                            int n;
+                            while ((n = is.read(buf)) > 0) bo.write(buf, 0, n);
+                        }
+                    }
+                    r.put("status", status);
+                    r.put("contentType", conn.getContentType() != null ? conn.getContentType() : "application/octet-stream");
+                    r.put("base64", Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP));
+                    call.resolve(r);
+                    return;
+                }
                 StringBuilder sb = new StringBuilder();
                 if (in != null) {
                     try (BufferedReader br = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
@@ -115,7 +135,6 @@ public class NodeLinkPlugin extends Plugin {
                         while ((n = br.read(buf)) > 0) sb.append(buf, 0, n);
                     }
                 }
-                JSObject r = new JSObject();
                 r.put("status", status);
                 r.put("contentType", conn.getContentType() != null ? conn.getContentType() : "application/json");
                 r.put("body", sb.toString());
