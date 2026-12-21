@@ -7,6 +7,8 @@ import { confirmBox } from './dialogs.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const STEP = 5;
+const APP = !!window.NAVIGATE_APP;
+const WHO = APP ? 'il nodo' : 'il core';
 const SWING_MAX = 3600;   // punti di brandeggio tenuti (circa un'ora)
 
 export function createAnchorView(root, { mapEl, coreBase }) {
@@ -35,7 +37,21 @@ export function createAnchorView(root, { mapEl, coreBase }) {
     if (root.classList.contains('active')) update();
   });
 
+  // App Navigate Core Junior: l'ancora la tiene il nodo (/api/anchor: on=1 cala, on=0 salpa, r=raggio).
+  async function sendNode(body) {
+    busy = true; error = ''; render();
+    const q = body.action === 'drop' ? { on: '1', r: String(body.radius) } : body.action === 'raise' ? { on: '0' } : { r: String(body.radius) };
+    try {
+      const r = await fetch('/api/anchor', { method: 'POST', body: new URLSearchParams(q), signal: AbortSignal.timeout(8000) });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 409) error = 'Il nodo non ha la posizione GPS: non può calare l\'ancora.';
+      else if (!r.ok || j.ok === false) error = `Errore ${r.status}`;
+    } catch { error = 'Il nodo non risponde: controlla che il telefono sia collegato alla sua WiFi.'; }
+    busy = false; render();
+  }
+
   async function send(body) {
+    if (APP) return sendNode(body);
     const base = coreBase();
     if (base === null) { error = 'Lo schermo non è collegato al core.'; render(); return; }
     busy = true; error = ''; render();
@@ -93,7 +109,7 @@ export function createAnchorView(root, { mapEl, coreBase }) {
     el.className = `an-info rt-card${alarm || noGps ? ' an-alarm' : down ? ' dest' : ''}`;
     const state = store.get('anchor.state');
     el.innerHTML = state === undefined
-      ? '<div class="rt-title">Stato non disponibile</div><div class="rt-sub">Il core non risponde.</div>'
+      ? `<div class="rt-title">Stato non disponibile</div><div class="rt-sub">${APP ? 'Il nodo' : 'Il core'} non risponde.</div>`
       : state === 'unknown'
         ? '<div class="rt-title">Stato dell\'ancora sconosciuto</div><div class="rt-sub">Il core non riesce a leggere lo stato salvato. Se l\'ancora è giù, calala di nuovo qui sotto; altrimenti salpa.</div>'
       : down
@@ -102,7 +118,7 @@ export function createAnchorView(root, { mapEl, coreBase }) {
            <div class="an-big"><span>${Number.isFinite(d) ? Math.round(d) : '—'}</span><small> m dall'ancora</small></div>
            <div class="t-bar${alarm ? ' bad' : ''}"><i style="width:${Number.isFinite(d) && r ? Math.min(100, d / r * 100) : 0}%"></i></div>
            <div class="rt-sub">Raggio di guardia ${Math.round(r)} m</div>`
-        : '<div class="rt-title">Ancora su</div><div class="rt-sub">Cala l\'ancora quando sei sul punto: il core prende la posizione della barca.</div>';
+        : `<div class="rt-title">Ancora su</div><div class="rt-sub">Cala l'ancora quando sei sul punto: ${WHO} prende la posizione della barca.</div>`;
     if (store.get('anchor.saving')) el.innerHTML += '<div class="rt-sub"><b>Comando in salvataggio sul core…</b></div>';
   }
 
@@ -121,7 +137,7 @@ export function createAnchorView(root, { mapEl, coreBase }) {
         : `<button class="set-btn primary an-main" data-an="drop" ${hasPos ? '' : 'disabled'}>Cala l'ancora qui</button>`}</div>
       ${!down && !hasPos ? '<div class="rt-hint">Serve la posizione GPS per calare l\'ancora.</div>' : ''}
       ${error ? `<div class="rt-error">${error}</div>` : ''}
-      <div class="rt-hint">Il core controlla l'ancora anche a schermo spento: allarme se la barca esce dal cerchio o se manca la posizione per più di 30 secondi (anche dopo un riavvio del Raspberry senza GPS). <b>Il suono però esce dallo schermo</b>: tienilo acceso e con il volume alto.</div>`;
+      <div class="rt-hint">${APP ? 'Il nodo controlla l\'ancora anche con il telefono spento: allarme se la barca esce dal cerchio o se manca la posizione, con il cicalino del nodo se c\'è. Sul telefono l\'allarme suona solo con l\'app aperta: tienila aperta e con il volume alto.' : 'Il core controlla l\'ancora anche a schermo spento: allarme se la barca esce dal cerchio o se manca la posizione per più di 30 secondi (anche dopo un riavvio del Raspberry senza GPS). <b>Il suono però esce dallo schermo</b>: tienilo acceso e con il volume alto.'}</div>`;
     renderInfo();
   }
 

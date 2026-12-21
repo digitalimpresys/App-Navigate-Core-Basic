@@ -27,7 +27,9 @@ export function nodeValues(s) {
   }
   const quiet = new Set((Array.isArray(s.quiet) ? s.quiet : []).map((q) => String(q).toUpperCase()));
   v['ais.targets'] = (s.targets || []).filter((t) => !t.stale).map((t) => ({
-    mmsi: t.id, name: t.name, lat: t.lat, lon: t.lon,
+    // Id del nodo LoRa come numero (il nodo lo scrive in esadecimale), come lo dà il core: chat e
+    // tacitazione lo riconvertono in 8 cifre esadecimali.
+    mmsi: parseInt(t.id, 16) >>> 0, name: t.name, lat: t.lat, lon: t.lon,
     cog: (t.cog ?? 0) * D2R, sog: (t.sog ?? 0) * KN,
     alarm: !!t.alarm, sim: !!t.sim, cpaValid: !!t.cpaValid, cpa: t.cpa, tcpa: t.tcpa,
     ageS: t.age, src: 'lora', lora: true, quiet: quiet.has(String(t.id).toUpperCase()),
@@ -37,6 +39,19 @@ export function nodeValues(s) {
   if (typeof s.battery === 'number' && s.battery > 0) v['node.battery.voltage'] = s.battery;
   v['node.lora'] = s.lora || null;
   v['node.anchor'] = s.anchor || null;
+  // Ancora: la controlla il nodo (anche con il telefono spento), qui come i valori anchor.* del core.
+  const a = s.anchor;
+  if (a && typeof a === 'object') {
+    const down = !!a.on;
+    v['anchor.state'] = down ? 'down' : 'up';
+    v['anchor.position'] = down ? { lat: a.lat, lon: a.lon } : null;
+    v['anchor.radius'] = a.r;
+    v['anchor.distance'] = down ? a.dist : null;
+    v['anchor.gps'] = down && a.gpsLost ? 'lost' : 'ok';
+    v['alarm.anchor'] = down && (a.alarm || a.gpsLost)
+      ? { reason: a.gpsLost ? 'gps' : 'out', distance: a.dist, radius: a.r, muted: !!a.muted }
+      : null;
+  }
   v['node.track'] = s.track || null;
   v['node.msgStamp'] = s.msgStamp ?? 0;
   return v;

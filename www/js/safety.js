@@ -10,6 +10,12 @@
 // - Se il browser blocca il suono (nessun tocco dopo l'avvio) lo si dice.
 
 import { startNodeSource } from './node-source.js';
+import * as userdata from './userdata.js';
+
+// App Navigate Core Junior: il MOB è un waypoint con mob: true nei dati del nodo (/api/userdata),
+// come nella web app del nodo: lo vedono tutti i telefoni collegati e l'allarme dura finché c'è.
+const APP = !!window.NAVIGATE_APP;
+const isMobWp = (w) => !!w && (w.mob === true || /^MOB\b/.test(w.name || ''));
 import { LOCALE, lang, keep as keepText } from './i18n.js';
 import { choose, confirmBox, notice } from './dialogs.js';
 import { makeDraggable } from './drag.js';
@@ -247,9 +253,22 @@ export function initSafety(opts = {}) {
   let ready = false;               // arrivato lo stato completo dal core
   const NO_ACK = /^(mob|offline$|sound$)/;
   let lastList = [];
+  const appMobLocal = [];   // MOB premuti nell'app e non ancora salvati nel nodo
+  let lastAppMob = 0;
+  if (APP) { userdata.start(); userdata.onChange(() => render()); }
 
   function active() {
     const out = [];
+    if (APP) {
+      const list = [...(userdata.get()?.wps || []).filter(isMobWp).map((w) => ({ ...w, pid: `w${w.id}` })), ...appMobLocal];
+      list.forEach((w, i) => {
+        const min = Number.isFinite(w.t) ? Math.max(0, Math.floor((Date.now() - w.t) / 60000)) : null;
+        out.push({ id: `mobw-${w.pid}`, pid: w.pid, sound: 'mob', level: 'mob',
+          title: list.length > 1 ? `UOMO A MARE · PERSONA ${i + 1}` : 'UOMO A MARE',
+          text: `${Number.isFinite(w.t) ? `premuto alle ${hms(w.t)} (${min} min fa)` : keepText(w.name || 'MOB')}${w.local ? ' · <b>NON SALVATO NEL NODO</b>: lo vede solo questo telefono' : ''}`,
+          btns: [Number.isFinite(w.lat) ? ['show', 'Mostra'] : null, ['mute', 'Silenzia'], ['mob-wp-clear', 'Persona a bordo']].filter(Boolean) });
+      });
+    }
     const mob = vals['alarm.mob'];
     // Stato sconosciuto e MOB in corso sono due cose separate: si chiudono separatamente.
     if (mob?.unknown) {
@@ -346,7 +365,7 @@ export function initSafety(opts = {}) {
     if (an) {
       out.push({
         id: 'anchor', level: 'bad', title: 'ANCORA',
-        text: an.reason === 'gps' ? 'posizione GPS persa: il core non può controllare l\'ancora'
+        text: an.reason === 'gps' ? `posizione GPS persa: ${window.NAVIGATE_APP ? 'il nodo' : 'il core'} non può controllare l'ancora`
           : an.reason === 'unknown' ? 'il core non riesce a leggere lo stato dell\'ancora salvato: cala o salpa di nuovo'
           : `la barca è a <b>${Math.round(an.distance)} m</b> dall'ancora (raggio ${Math.round(an.radius)} m)`,
         btns: [['anchor', 'Apri Ancora'], ['mute', 'Silenzia']],
@@ -752,10 +771,33 @@ export function initSafety(opts = {}) {
       return;
     }
     if (k === 'mute') silenced[id] = Date.now() + SILENCE_MS;
+    // App: "Silenzia" tacita anche il cicalino del nodo (ancora o collisione).
+    if (k === 'mute' && window.NAVIGATE_APP) {
+      const path = id === 'anchor' ? '/api/anchor' : '/api/mute';
+      fetch(path, { method: 'POST', body: new URLSearchParams({ mute: '1' }) }).catch(() => {});
+    }
     if (k === 'sound') audio();
     if (k === 'arrival-ok') { const ar = vals['alarm.arrival']; if (ar) arrivalSeen.add(`${ar.name}|${ar.since}`); render(); return; }
     if (k === 'routesim-stop' && core) {
       await fetch(`${core.http}/api/v1/sim/route`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"action":"stop"}', signal: AbortSignal.timeout(5000) }).catch(() => {});
+    }
+    if (APP) {
+      const pid = b.closest('[data-id]').dataset.pid || '';
+      const w = pid.startsWith('wl') ? appMobLocal.find((x) => x.pid === pid)
+        : (userdata.get()?.wps || []).find((x) => `w${x.id}` === pid);
+      if (k === 'show' && w) { panel.hidden = true; if (opts.showMob) opts.showMob({ lat: w.lat, lon: w.lon }); else location.href = 'nav.html#mob'; return; }
+      if (k === 'mob-wp-clear' && w) {
+        if (!(await confirmBox('La persona è a bordo? L\'allarme MOB si chiude su tutti i telefoni.', 'Persona a bordo'))) return;
+        if (w.local) { appMobLocal.splice(appMobLocal.indexOf(w), 1); render(); return; }
+        await userdata.edit((u) => {
+          const before = u.wps.length;
+          u.wps = u.wps.filter((x) => x.id !== w.id);
+          if (u.dest === w.id) u.dest = null;
+          return u.wps.length !== before;
+        });
+        render();
+        return;
+      }
     }
     const mob = vals['alarm.mob'];
     // La pressione della riga: quella mostrata quando la riga è stata disegnata (non "la prima
@@ -951,12 +993,41 @@ export function initSafety(opts = {}) {
       safeRender();
     }
   }
+  // ---------- MOB nell'app: waypoint nel nodo ----------
+  function appMob() {
+    const t = Date.now();
+    const p = vals['nav.position'];
+    // Due pressioni in 3 secondi sono la stessa persona.
+    if (t - lastAppMob < 3000) return;
+    try { audio(); tones(SOUNDS.mob.seq); } catch { /* il suono non deve fermare il MOB */ }
+    if (!p || !Number.isFinite(p.lat) || ageMs('nav.position') > 120000) {
+      notice('MOB: nessuna posizione', 'Il nodo non ha una posizione GPS recente. Segna il punto sulla carta (Carteggio → Waypoint) appena puoi.', 'dlg-alarm');
+      return;
+    }
+    lastAppMob = t;
+    const hhmm = new Date(t).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
+    const lat = Math.round(p.lat * 1e6) / 1e6, lon = Math.round(p.lon * 1e6) / 1e6;
+    const local = { pid: `wl${t}`, name: `MOB ${hhmm}`, lat, lon, t, local: true };
+    appMobLocal.push(local);
+    render();
+    if (opts.showMob) opts.showMob({ lat, lon });
+    userdata.edit((u) => {
+      const id = u.nextId++;
+      u.wps.push({ id, name: `MOB ${hhmm}`, lat, lon, mob: true, t });
+      u.dest = id; u.route = null; u.leg = null;
+    }).then((ok) => {
+      if (ok) { appMobLocal.splice(appMobLocal.indexOf(local), 1); render(); }
+    });
+    if (!opts.showMob) location.href = 'nav.html#mob';
+  }
+
   // Nuovi tentativi automatici: pressioni di questa pagina e pressioni che il core ha già ricevuto.
   setInterval(() => {
     for (const x of pendings().list) if (autoSend(x) && !x.busy) sendMob(x);
   }, 5000);
 
   btn.addEventListener('click', () => {
+    if (APP) { appMob(); return; }
     // Ora e posizione del momento della pressione, poi subito l'invio; suono e disegno dopo.
     const t = Date.now(), perf = mono();
     const rec = { id: newId(), t };

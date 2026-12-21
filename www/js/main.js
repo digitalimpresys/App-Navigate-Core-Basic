@@ -308,6 +308,7 @@ function render(msg) {
       if (Number.isFinite(o.lat)) marks.push({ id: `mob-${o.id}`, name: `MOB ${hms(o.t)} · da decidere`, lat: o.lat, lon: o.lon });
       if (Number.isFinite(o.altLat)) marks.push({ id: `mob-alt-${o.id}`, name: `MOB ${hms(o.t)} · ${t('altra posizione')} (${o.altSrc || '?'})`, lat: o.altLat, lon: o.altLon });
     }
+    if (window.NAVIGATE_APP) for (const w of (userdata.get()?.wps || []).filter((x) => x.mob === true)) marks.push({ id: `mobw-${w.id}`, name: w.name, lat: w.lat, lon: w.lon });
     for (const m of marks) {
       const i = wps.findIndex((w) => w.lat === m.lat && w.lon === m.lon);
       if (i >= 0) wps[i].mob = true; else wps.push({ ...m, mob: true });
@@ -383,7 +384,8 @@ const safety = initSafety({ showMob, openApp });
 if (location.hash === '#mob') {
   openApp('nav');
   const wait = setInterval(() => {
-    const m = safety?.values['alarm.mob'];
+    const mw = window.NAVIGATE_APP ? (userdata.get()?.wps || []).filter((w) => w.mob === true).pop() : null;
+    const m = mw || safety?.values['alarm.mob'];
     if (Number.isFinite(m?.lat) && realOn) { showMob(m); clearInterval(wait); }
   }, 500);
   setTimeout(() => clearInterval(wait), 15000);
