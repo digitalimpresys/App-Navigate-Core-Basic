@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Il nodo Heltec parla HTTP in chiaro sulla sua rete WiFi (192.168.4.1 o l'indirizzo scelto). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

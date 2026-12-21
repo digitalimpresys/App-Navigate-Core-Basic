@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="it" data-theme="night">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#0b1118">
+  <link rel="icon" href="img/icona.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="img/icona-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <script src="js/app-bridge.js"></script>
+  <title>Navigate Core</title>
+  <link rel="stylesheet" href="css/app.css">
+  <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
+</head>
+<body>
+  <div class="app">
+    <!-- Barra di stato -->
+    <header class="statusbar">
+      <div class="sb-left">
+        <span class="brand"><span class="brand-mark"></span>Navigate</span>
+        <span class="chip" id="sb-gps"><span class="dot"></span><span data-bind="gnss">GPS —</span></span>
+        <span class="chip chip-mock" id="sb-source" title="Sorgente dati">SIMULAZIONE</span>
+      </div>
+      <div class="sb-center" id="sb-clock">--:--</div>
+      <div class="sb-right">
+        <button class="mob-btn" id="mob-btn" aria-label="Uomo a mare: salva la posizione">MOB</button>
+        <span class="chip" id="sb-batt"><svg viewBox="0 0 24 24" class="ic"><rect x="2" y="7" width="18" height="10" rx="2"/><rect x="20" y="10" width="2" height="4" rx="1"/></svg><span data-bind="battV">—</span></span>
+        <span class="chip" id="sb-temp"><svg viewBox="0 0 24 24" class="ic"><path d="M10 14V5a2 2 0 1 1 4 0v9a4 4 0 1 1-4 0z"/></svg><span data-bind="airT">—</span></span>
+        <button class="chip chip-btn" id="theme-btn" aria-label="Cambia tema">
+          <svg viewBox="0 0 24 24" class="ic"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+          <span id="theme-label">Notte</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="alarm-bar" id="alarm-bar" hidden></div>
+    <main class="stage">
+      <!-- ===== App: Navigazione ===== -->
+      <section class="view view-nav active" data-view="nav">
+        <div class="boat-panel">
+          <div class="hero">
+            <div class="hero-main">
+              <div class="hero-value"><span data-bind="sog">—</span></div>
+              <div class="hero-unit">nodi · SOG</div>
+            </div>
+            <div class="heel" id="heel"></div>
+            <div class="hero-side">
+              <div class="kv"><span class="k">PRUA</span><span class="v" data-bind="hdg">—</span></div>
+              <div class="kv"><span class="k">COG</span><span class="v" data-bind="cog">—</span></div>
+            </div>
+          </div>
+
+          <div class="left-pager" id="left-pager">
+            <div class="lp-view">
+              <div class="lp-track">
+                <div class="lp-page"><div class="boat-stage" id="boat-stage"><!-- js/boat.js --></div></div>
+                <div class="lp-page" id="lp-highway"></div>
+                <div class="lp-page" id="lp-radar"></div>
+              </div>
+            </div>
+            <div class="lp-dots"><button type="button" data-p="0">Bussola</button><button type="button" data-p="1">Strada</button><button type="button" data-p="2">Radar barche</button></div>
+          </div>
+
+          <div class="tiles">
+            <div class="tile" id="tile-depth">
+              <div class="t-label">Profondità</div>
+              <div class="t-value"><span data-bind="depth">—</span><small>m</small></div>
+              <div class="t-spark"><svg viewBox="0 0 100 24" preserveAspectRatio="none"><path id="depth-spark"/></svg></div>
+            </div>
+            <div class="tile">
+              <div class="t-label">Vento reale</div>
+              <div class="t-value"><span data-bind="tws">—</span><small>kn</small></div>
+              <div class="t-sub">da <span data-bind="twd">—</span></div>
+            </div>
+            <div class="tile">
+              <div class="t-label">Vento app.</div>
+              <div class="t-value"><span data-bind="aws">—</span><small>kn</small></div>
+              <div class="t-sub"><span data-bind="awa">—</span></div>
+            </div>
+            <div class="tile">
+              <div class="t-label">Batteria</div>
+              <div class="t-value"><span data-bind="soc">—</span><small>%</small></div>
+              <div class="t-bar"><i id="soc-bar"></i></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="map-panel">
+          <div class="chart" id="chart"><!-- generata da js/chart.js --></div>
+          <div class="chart real-map" id="real-map" hidden><!-- carta vera: js/map.js --></div>
+
+          <div class="map-top">
+            <div class="glass pos">
+              <div class="pos-line" data-bind="lat">—</div>
+              <div class="pos-line" data-bind="lon">—</div>
+            </div>
+          </div>
+
+          <div class="map-controls">
+            <button class="glass round map-up" id="map-up" aria-label="Nord, prua o rotta in alto"><span id="map-up-l" data-i18n-skip>N</span></button>
+            <button class="glass round" id="zoom-in" aria-label="Ingrandisci">+</button>
+            <button class="glass round" id="zoom-out" aria-label="Riduci">−</button>
+            <button class="glass round" id="recenter" aria-label="Centra sulla barca">
+              <svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+            </button>
+            <button class="glass round" id="map-full" aria-label="Carta a tutto schermo">
+              <svg viewBox="0 0 24 24" class="ic" id="map-full-ic"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+            </button>
+          </div>
+
+          <div class="glass wp-card">
+            <div class="wp-head">
+              <span class="wp-icon"><svg viewBox="0 0 24 24" class="ic"><path d="M5 21V4h11l-2 4 2 4H5"/></svg></span>
+              <div>
+                <div class="wp-name" data-bind="wpName" data-i18n-skip>—</div>
+                <div class="wp-route" data-bind="routeName" data-i18n-skip>—</div>
+              </div>
+            </div>
+            <div class="wp-grid">
+              <div><span class="k">DTW</span><span class="v" data-bind="dtw">—</span></div>
+              <div><span class="k">BTW</span><span class="v" data-bind="btw">—</span></div>
+              <div><span class="k">ETA</span><span class="v" data-bind="eta">—</span></div>
+              <div><span class="k">XTE</span><span class="v" data-bind="xte">—</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== App: Rotte (waypoint, rotte, traccia su carta vera) ===== -->
+      <section class="view view-routes" data-view="routes">
+        <div class="rt-map" id="rt-map">
+          <div class="map-controls">
+            <button class="glass round" id="rt-zoom-in" aria-label="Ingrandisci">+</button>
+            <button class="glass round" id="rt-zoom-out" aria-label="Riduci">−</button>
+            <button class="glass round" id="rt-follow" aria-label="Segui la barca">
+              <svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+            </button>
+          </div>
+        </div>
+        <aside class="rt-side">
+          <div class="seg rt-tabs">
+            <button data-act="tab" data-id="wp">Waypoint</button>
+            <button data-act="tab" data-id="rt">Rotte</button>
+            <button data-act="tab" data-id="trk">Traccia</button>
+            <button data-act="tab" data-id="maps">Mappe</button>
+            <button data-act="tab" data-id="meteo">Meteo</button>
+            <button data-act="tab" data-id="plan">Pianifica</button>
+          </div>
+          <div class="rt-error" hidden></div>
+          <div class="rt-undo" hidden><span></span><button class="set-btn" type="button">Annulla spostamento</button></div>
+          <div class="rt-panel" id="rt-panel"></div>
+        </aside>
+      </section>
+
+      <!-- ===== App: Strumenti ===== -->
+      <section class="view view-instruments" data-view="instruments">
+        <div class="inst-grid" id="inst-grid"></div>
+      </section>
+
+      <!-- ===== App: Telecamere ===== -->
+      <section class="view view-cameras" data-view="cameras">
+        <div class="cam-grid"></div>
+      </section>
+
+      <!-- ===== App: Energia ===== -->
+      <section class="view view-energy" data-view="energy">
+        <div class="energy-grid" id="energy-grid"></div>
+      </section>
+
+      <!-- ===== App: Pilota automatico ===== -->
+      <section class="view view-pilot" data-view="pilot"></section>
+
+      <!-- ===== App: Ancora ===== -->
+      <section class="view view-routes view-anchor" data-view="anchor">
+        <div class="rt-map" id="an-map">
+          <div class="map-controls">
+            <button class="glass round" id="an-zoom-in" aria-label="Ingrandisci">+</button>
+            <button class="glass round" id="an-zoom-out" aria-label="Riduci">−</button>
+            <button class="glass round" id="an-follow" aria-label="Segui la barca">
+              <svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+            </button>
+          </div>
+        </div>
+        <aside class="rt-side">
+          <h2 class="side-title">Allarme ancora</h2>
+          <div class="rt-panel" id="an-panel"></div>
+        </aside>
+      </section>
+
+      <!-- ===== App: Giornale di bordo ===== -->
+      <section class="view view-logbook" data-view="logbook">
+        <aside class="bt-side glass">
+          <h2 class="side-title">Giornale di bordo</h2>
+          <div class="bt-list" id="lb-days"></div>
+        </aside>
+        <div class="bt-chat glass lb-main" id="lb-main"></div>
+      </section>
+
+      <!-- ===== App: Barche LoRa e chat ===== -->
+      <section class="view view-boats" data-view="boats">
+        <aside class="bt-side glass">
+          <h2 class="side-title">Barche LoRa</h2>
+          <div class="bt-list" id="bt-list"></div>
+        </aside>
+        <div class="bt-chat glass" id="bt-chat"></div>
+      </section>
+
+      <!-- ===== App: Navi AIS (niente chat: si chiamano col VHF) ===== -->
+      <section class="view view-boats view-ais" data-view="ais">
+        <aside class="bt-side glass">
+          <h2 class="side-title">Navi AIS</h2>
+          <div class="bt-list" id="ais-list"></div>
+        </aside>
+        <div class="bt-chat glass ais-detail" id="ais-detail"></div>
+      </section>
+
+      <!-- ===== App: Impostazioni ===== -->
+      <section class="view view-settings" data-view="settings">
+        <div class="settings">
+          <h2>Impostazioni</h2>
+          <div class="set-row">
+            <span>Tema</span>
+            <div class="seg" id="theme-seg">
+              <button data-theme="day">Giorno</button>
+              <button data-theme="night">Notte</button>
+              <button data-theme="red">Notte rossa</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <span>Lingua<br><span class="muted" data-i18n-skip>Language</span></span>
+            <div class="seg" id="lang-seg" data-i18n-skip>
+              <button data-lang="it">Italiano</button>
+              <button data-lang="en">English</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <span>Tastiera a schermo<br><span class="muted">solo per uno schermo touch senza tastiera, come il Raspberry; i tablet usano la loro</span></span>
+            <div class="seg" id="osk-seg">
+              <button data-osk="off">Spenta</button>
+              <button data-osk="on">Accesa</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <span>Versione installata</span>
+            <span class="muted" id="set-version" data-i18n-skip>—</span>
+          </div>
+          <div class="set-row">
+            <span>Sorgente dati</span>
+            <span class="muted" id="set-source">Simulazione locale</span>
+          </div>
+          <div class="set-row">
+            <span>Schermo di bordo<br><span class="muted">anche: tieni premuto il logo Navigate</span></span>
+            <button class="set-btn" data-action="exit-desktop">Esci al desktop</button>
+          </div>
+          <div class="set-row">
+            <span>Setup<br><span class="muted">barca, schede, pannello elettrico, LoRa, giroscopio: serve email e password</span></span>
+            <a class="set-btn" href="setup.html">Setup</a>
+          </div>
+          <div class="set-row">
+            <span>Sensori<br><span class="muted">configurazione: /etc/navigate/core.toml</span></span>
+            <div class="src-list" id="set-sensors"><span class="muted">—</span></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Dock applicazioni -->
+    <nav class="dock" id="dock">
+      <a class="dock-btn" href="index.html">
+        <svg viewBox="0 0 24 24" class="ic"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span>
+      </a>
+      <button class="dock-btn active" data-app="nav">
+        <svg viewBox="0 0 24 24" class="ic"><path d="M12 2l7 19-7-4-7 4z"/></svg><span>Navigazione</span>
+      </button>
+      <button class="dock-btn" data-app="instruments">
+        <svg viewBox="0 0 24 24" class="ic"><path d="M12 14l4-5"/><path d="M3.5 18a9 9 0 1 1 17 0"/></svg><span>Strumenti</span>
+      </button>
+      <button class="dock-btn" data-app="pilot">
+        <svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3v6.5M12 14.5V21M3.5 9l6.2 2.2M14.3 12.8l6.2 2.2M3.5 15l6.2-2.2M14.3 11.2l6.2-2.2"/></svg><span>Pilota</span>
+      </button>
+      <button class="dock-btn" data-app="routes">
+        <svg viewBox="0 0 24 24" class="ic"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg><span>Carteggio</span>
+      </button>
+      <button class="dock-btn" data-app="logbook">
+        <svg viewBox="0 0 24 24" class="ic"><path d="M5 3h12a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2z"/><path d="M5 19a2 2 0 0 1 2-2h12M9 7h6M9 11h6"/></svg><span>Giornale</span>
+      </button>
+      <button class="dock-btn" data-app="boats" id="dock-lora">
+        <svg viewBox="0 0 24 24" class="ic"><path d="M12 20v-8"/><circle cx="12" cy="10" r="2"/><path d="M8 6a6 6 0 0 0 0 8M16 6a6 6 0 0 1 0 8M5 3a10 10 0 0 0 0 14M19 3a10 10 0 0 1 0 14"/></svg><span>LoRa</span><i class="dock-badge" id="boats-badge" hidden></i>
+      </button>
+      <button class="dock-btn" data-app="ais" id="dock-ais">
+        <svg viewBox="0 0 24 24" class="ic"><path d="M3 16h18l-3 4H6z"/><path d="M7 16v-4h9l2 4M10 12V8h4v4"/></svg><span>AIS</span><i class="dock-badge" id="ais-badge" hidden></i>
+      </button>
+      <button class="dock-btn" data-app="cameras">
+        <svg viewBox="0 0 24 24" class="ic"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3"/></svg><span>Telecamere</span>
+      </button>
+      <button class="dock-btn" data-app="energy">
+        <svg viewBox="0 0 24 24" class="ic"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg><span>Energia</span>
+      </button>
+      <button class="dock-btn" data-app="anchor">
+        <svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="5" r="2"/><path d="M12 7v14M5 12H3a9 9 0 0 0 18 0h-2M8 10h8"/></svg><span>Ancora</span>
+      </button>
+      <a class="dock-btn" href="panel.html">
+        <svg viewBox="0 0 24 24" class="ic"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 8v3M8 15v1M16 8v1M16 13v3"/><circle cx="8" cy="13" r="1.5"/><circle cx="16" cy="11" r="1.5"/></svg><span>Pannello</span>
+      </a>
+      <button class="dock-btn" data-app="settings">
+        <svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Impostazioni</span>
+      </button>
+    </nav>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
