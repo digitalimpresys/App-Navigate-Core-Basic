@@ -26,6 +26,6 @@ In locale (Node 24): `npm ci`, poi `npx cap sync` e `npx cap open android` o `np
 
 ## Stato
 
-0.1.0: plancia (velocità, prua, sbandamento, bussola/strada/radar), carta con barche LoRa, allarme di collisione, chat LoRa, carteggio, ancora, impostazioni con indirizzo del nodo. Già tolti: pannello elettrico, relè, luci, strumenti, pilota, telecamere, giornale, Setup del core.
+0.1.0: Home con barca 3D e pannello luci (solo disegno, non comanda niente), plancia (velocità, prua, sbandamento, bussola/strada/radar), carta con barche LoRa, allarme di collisione, chat LoRa, carteggio, ancora, impostazioni con indirizzo del nodo. Già tolti: pannello elettrico, relè, comando delle luci, strumenti, pilota, telecamere, giornale, Setup del core.
 Da fare: MOB e ancora sul nodo (oggi parlano con le API del core), allarmi con suono anche a schermo spento,
 carte offline, Bluetooth/USB. Per ora si pubblica solo per Android (iOS resta pronto ma non si compila).
