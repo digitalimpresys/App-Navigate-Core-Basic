@@ -1,4 +1,4 @@
-# Navigate Core Basic — app Android e iOS
+# Navigate Core Junior — app del sistema Navigate Core Basic (Android, iOS pronto)
 
 App Android del sistema Navigate Core Basic per barche senza impianti: posizione e chat via LoRa,
 allarmi di abbordo, carta. Le schede Heltec (firmware in
