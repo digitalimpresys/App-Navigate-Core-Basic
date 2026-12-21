@@ -1,4 +1,4 @@
-# Navigate Core Basic — app Android
+# Navigate Core Basic — app Android e iOS
 
 App Android del sistema Navigate Core Basic per barche senza impianti: posizione e chat via LoRa,
 allarmi di abbordo, carta. Le schede Heltec (firmware in
@@ -7,19 +7,22 @@ l'interfaccia è questa app.
 
 ## Com'è fatta
 
+- **Tecnologia**: [Capacitor](https://capacitorjs.com) 9, una sola grafica web per Android
+  (`android/`) e iOS (`ios/`).
 - **Grafica**: quella di Navigate Core per Linux/Raspberry (`ui/` del repository
-  [Navigate-Core](https://github.com/digitalimpresys/Navigate-Core)), copiata in
-  `app/src/main/assets/ui` e mostrata in una WebView a tutto schermo.
+  [Navigate-Core](https://github.com/digitalimpresys/Navigate-Core)), copiata in `www/`.
+  L'app si apre sulla plancia (`www/nav.html`).
 - **Dati**: al posto del core Linux c'è il nodo Heltec. `js/node-source.js` legge `/api/state` del
   nodo una volta al secondo e lo traduce nei valori della plancia; `js/app-bridge.js` manda le
-  richieste `/api/…` al telefono, che le passa al nodo sulla sua WiFi (`NodeLink.kt`) anche se
-  quella rete non ha internet.
+  richieste `/api/…` al telefono: su Android il plugin `NodeLink` (`NodeLinkPlugin.java`) le passa
+  al nodo sulla sua WiFi anche se quella rete non ha internet, su iOS `CapacitorHttp`.
 - **Nodo**: indirizzo predefinito `192.168.4.1` (WiFi del nodo).
 
 ## Compilare
 
-Ogni push compila l'APK di prova con GitHub Actions (artefatto `navigate-core-basic-debug`).
-In locale, con Android SDK: `./gradlew assembleDebug`.
+Ogni push compila con GitHub Actions l'APK di prova (artefatto
+`navigate-core-basic-android-debug`) e la versione iOS per il simulatore, senza firma.
+In locale (Node 24): `npm ci`, poi `npx cap sync` e `npx cap open android` o `npx cap open ios`.
 
 ## Stato
 
