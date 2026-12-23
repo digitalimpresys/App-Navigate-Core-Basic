@@ -11,7 +11,7 @@ android {
     namespace = "it.tecnoproget.navigatecorebasic"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "it.tecnoproget.navigatecorejunior"
+        applicationId "com.navigatecorejunior.app"
         minSdkVersion rootProject.ext.minSdkVersion
         // Play vuole un numero sempre più alto a ogni caricamento: il workflow passa il numero della build.
         versionCode((System.getenv("VERSION_CODE") ?: "1").toInteger())
