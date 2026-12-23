@@ -1078,3 +1078,39 @@ select.set-input { min-width: 240px; }
 .dock-handle b { color: var(--accent); font-weight: 600; }
 .dock-handle i.dock-badge { position: static; margin-left: 2px; }
 .dock.open ~ .dock-handle { opacity: 0; pointer-events: none; }
+
+/* ---------- Pagina Vento (barca a vela con NMEA 2000) ---------- */
+.wv { position: absolute; inset: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto auto; gap: 6px; padding: 4px 6px 0; }
+.wv-dial { position: relative; min-height: 0; display: grid; place-items: center; cursor: pointer; container-type: size; }
+.wv-svg { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); display: block; }
+.wv-bezel { fill: none; stroke: rgba(255,255,255,.14); stroke-width: 6; }
+.wv-face { fill: rgba(6,16,28,.55); stroke: rgba(255,255,255,.06); }
+.wv-sector { fill: none; stroke-width: 12; stroke-linecap: butt; }
+.wv-sector.port { stroke: #e5484d; }
+.wv-sector.stbd { stroke: #30a46c; }
+.wv-tick { stroke: rgba(255,255,255,.45); stroke-width: 2; }
+.wv-tick.major { stroke: rgba(255,255,255,.85); stroke-width: 3; }
+.wv-lab { fill: var(--text); font-size: 19px; font-weight: 600; text-anchor: middle; font-family: inherit; }
+.wv-hull { fill: rgba(255,255,255,.04); stroke: rgba(255,255,255,.35); stroke-width: 2; }
+.wv-app path { fill: #ff9f1a; filter: drop-shadow(0 0 4px rgba(255,159,26,.45)); }
+.wv-app circle { fill: #1b2a3a; stroke: #ff9f1a; stroke-width: 3; }
+.wv-true path { fill: var(--accent, #3ea6ff); stroke: #0b1a2a; stroke-width: 1.5; }
+.wv-read { position: absolute; left: 50%; top: 71%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;
+  background: rgba(4,12,22,.72); border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 6px 12px 7px; min-width: 104px; }
+.wv-mode { font-size: 11px; letter-spacing: .12em; color: #ff9f1a; font-weight: 700; }
+.wv:not(.wv-app-mode) .wv-mode { color: var(--accent, #3ea6ff); }
+.wv-speed { font-size: 30px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.wv-speed small { font-size: 13px; color: var(--text-2); margin-left: 3px; font-weight: 500; }
+.wv-angle { font-size: 14px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.wv-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.wv-row > div { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.07); border-radius: 12px; padding: 5px 8px; min-width: 0; }
+.wv-row span { display: block; font-size: 11px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wv-row b { display: block; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+
+/* Navigazione: riquadri in basso piccoli, per lasciare spazio a bussola, radar e vento */
+.view-nav .tiles.tiles-compact { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 6px 0 8px; }
+.tiles-compact .tile { min-height: 0; padding: 7px 11px 8px; border-radius: 14px; gap: 0; }
+.tiles-compact .t-label { font-size: 11px; }
+.tiles-compact .t-value { font-size: 20px; line-height: 1.2; }
+.tiles-compact .t-value small { font-size: 12px; }
+.tiles-compact .t-sub { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

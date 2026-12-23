@@ -17,10 +17,11 @@ import { confirmBox, notice } from './dialogs.js';
 import { initDemo } from './demo.js';
 import { option, setOption, watchOptions } from './options.js';
 import { startAppNav } from './appnav.js';
-import { boatKind, setBoatKind } from './boatkind.js';
+import { boatKind, setBoatKind, watchBoatKind } from './boatkind.js';
 // Navigate Core Basic: niente luci di navigazione comandate, le vele restano alzate nel disegno.
 const sailsUp = () => true;
 import { createHeel, createHighway, createRadar, createPager } from './navviews.js';
+import { createWind } from './windview.js';
 import { getUp, setUp, nextUp, onUpChange, createDirTracker } from './orient.js';
 const hms = (t) => new Date(t).toLocaleTimeString(LOCALE);
 
@@ -133,7 +134,16 @@ const boat = createBoat($('#boat-stage'));
 const heel = createHeel($('#heel'));
 const highway = createHighway($('#lp-highway'));
 const radar = createRadar($('#lp-radar'));
-createPager($('#left-pager'), (i) => { highway.setVisible(i === 1); radar.setVisible(i === 2); });
+const wind = createWind($('#lp-wind'));
+const pager = createPager($('#left-pager'), (i) => { highway.setVisible(i === 1); radar.setVisible(i === 2); });
+// Pagina Vento: solo barca a vela con gli strumenti NMEA 2000 (opzione nelle Impostazioni)
+const showWindPage = () => {
+  const on = option('n2k') && boatKind() === 'sail';
+  $('#lp-wind-dot').hidden = !on;
+  if (!on && pager.page === 3) pager.go(0);
+};
+watchOptions(showWindPage);
+watchBoatKind(showWindPage);
 const chart = createChart($('#chart'), {
   onFollowChange: (on) => $('#recenter').classList.toggle('on', on),
 });
@@ -277,6 +287,7 @@ function render(msg) {
 
   const hdgAny = g('nav.heading') ?? g('nav.headingMagnetic');
   boat.update({ heading: hdgAny, cog: g('nav.cog'), awa: g('wind.awa'), twa: g('wind.twa'), sog: g('nav.sog'), roll: g('nav.roll'), wp: { btw: g('route.btw'), name: g('route.nextWp')?.name } });
+  wind.update({ awa: g('wind.awa'), aws: g('wind.aws'), twa: g('wind.twa'), tws: g('wind.tws'), twd: g('wind.twd'), stw: g('nav.stw') });
   heel.update(g('nav.roll'), imuMount?.verified === true ? '' : 'montaggio da verificare', imuMount?.verified === true);
   {
     // Direzione di riferimento per la strada: in prova di rotta la rotta simulata (la prua

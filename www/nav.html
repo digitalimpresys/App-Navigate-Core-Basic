@@ -55,12 +55,13 @@
                 <div class="lp-page"><div class="boat-stage" id="boat-stage"><!-- js/boat.js --></div></div>
                 <div class="lp-page" id="lp-highway"></div>
                 <div class="lp-page" id="lp-radar"></div>
+                <div class="lp-page" id="lp-wind"></div>
               </div>
             </div>
-            <div class="lp-dots"><button type="button" data-p="0">Bussola</button><button type="button" data-p="1">Strada</button><button type="button" data-p="2">Radar barche</button></div>
+            <div class="lp-dots"><button type="button" data-p="0">Bussola</button><button type="button" data-p="1">Strada</button><button type="button" data-p="2">Radar barche</button><button type="button" data-p="3" id="lp-wind-dot" hidden>Vento</button></div>
           </div>
 
-          <div class="tiles">
+          <div class="tiles tiles-compact">
             <div class="tile" id="tile-boats">
               <div class="t-label">Barche LoRa</div>
               <div class="t-value"><span data-bind="loraCount">—</span></div>
@@ -75,11 +76,6 @@
               <div class="t-label">Rete LoRa</div>
               <div class="t-value"><span data-bind="loraState">—</span></div>
               <div class="t-sub" data-bind="loraTraffic">—</div>
-            </div>
-            <div class="tile">
-              <div class="t-label">Batteria nodo</div>
-              <div class="t-value"><span data-bind="nodeBatt">—</span><small>V</small></div>
-              <div class="t-sub" data-bind="nodeHost">—</div>
             </div>
           </div>
         </div>

@@ -85,8 +85,9 @@
 .enter-row {
   position: absolute; right: 20px; bottom: 20px;
   width: 380px;
-  display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px;
+  display: flex; justify-content: flex-end; gap: 10px;
 }
+.enter-row .enter { min-width: 200px; padding: 0 28px; }
 .enter {
   height: 64px;
   display: flex; align-items: center; justify-content: center; gap: 10px;
