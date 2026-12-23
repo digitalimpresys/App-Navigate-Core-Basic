@@ -29,3 +29,24 @@ jobs:
           name: navigate-core-basic-android-debug
           path: android/app/build/outputs/apk/debug/*.apk
 
+
+      # Pacchetto per Google Play (AAB firmato): solo se nei segreti del repository c'è la chiave
+      # di caricamento (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS,
+      # ANDROID_KEY_PASSWORD). Il numero di versione per Play è il numero della build.
+      - name: AAB firmato per Google Play
+        if: env.KS != ''
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          NC_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          NC_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          NC_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+        working-directory: android
+        run: |
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          NC_KEYSTORE="$RUNNER_TEMP/upload.jks" ./gradlew --no-daemon bundleRelease
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('android/app/build/outputs/bundle/release/*.aab') != ''
+        with:
+          name: navigate-core-junior-play-aab
+          path: android/app/build/outputs/bundle/release/*.aab

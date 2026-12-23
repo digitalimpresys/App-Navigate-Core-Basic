@@ -11,10 +11,11 @@ android {
     namespace = "it.tecnoproget.navigatecorebasic"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "it.tecnoproget.navigatecorebasic"
+        applicationId "it.tecnoproget.navigatecorejunior"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // Play vuole un numero sempre più alto a ogni caricamento: il workflow passa il numero della build.
+        versionCode((System.getenv("VERSION_CODE") ?: "1").toInteger())
+        versionName "1.0.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,9 +23,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Firma per Google Play (chiave di caricamento): solo se il workflow ha i segreti della chiave.
+    signingConfigs {
+        release {
+            if (System.getenv("NC_KEYSTORE")) {
+                storeFile file(System.getenv("NC_KEYSTORE"))
+                storePassword System.getenv("NC_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("NC_KEY_ALIAS")
+                keyPassword System.getenv("NC_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
-            minifyEnabled true
+            if (System.getenv("NC_KEYSTORE")) signingConfig signingConfigs.release
+            minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

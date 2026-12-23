@@ -407,9 +407,9 @@ startDataSource(store.apply, (st) => {
     if (/^[0-9A-F]{8}$/.test(params.get('peer') || '')) boatsView.select(params.get('peer'));
     trafficDock();
   }
-  coreChip = () => { const n2k = st.live && Number.isFinite(g('sys.n2k.simulator')); const txt = st.node ? (st.live ? 'NODO' : 'NODO SCOLLEGATO') : !st.live ? 'CORE OFFLINE' : st.simulator === true ? 'CORE · SIM' : n2k ? 'CORE · N2K SIM' : real ? 'CORE' : 'CORE · ?'; if (chip.textContent !== txt) chip.textContent = txt; chip.classList.toggle('live', st.live && real && !n2k); chip.classList.toggle('off', !st.live); chip.classList.toggle('sim', st.live && (!real || n2k)); };
+  coreChip = () => { const n2k = st.live && Number.isFinite(g('sys.n2k.simulator')); const txt = st.node ? (window.NavigateNode?.demo ? 'DEMO' : st.live ? 'NODO' : 'NODO SCOLLEGATO') : !st.live ? 'CORE OFFLINE' : st.simulator === true ? 'CORE · SIM' : n2k ? 'CORE · N2K SIM' : real ? 'CORE' : 'CORE · ?'; if (chip.textContent !== txt) chip.textContent = txt; chip.classList.toggle('live', st.live && real && !n2k); chip.classList.toggle('off', !st.live); chip.classList.toggle('sim', st.live && (!real || n2k)); };
   coreChip();
-  $('#set-source').textContent = st.node ? `Nodo Navigate (${window.NavigateNode?.host?.() || '192.168.4.1'})` : st.simulator === true ? 'Core di bordo (simulatore NMEA attivo)' : real ? 'Core di bordo' : 'Core di bordo (stato del simulatore non verificato)';
+  $('#set-source').textContent = st.node ? (window.NavigateNode?.demo ? 'Modalità dimostrativa (nodo finto nel telefono)' : `Nodo Navigate (${window.NavigateNode?.host?.() || '192.168.4.1'})`) : st.simulator === true ? 'Core di bordo (simulatore NMEA attivo)' : real ? 'Core di bordo' : 'Core di bordo (stato del simulatore non verificato)';
 });
 
 // MOB e allarmi (anche nelle altre pagine). "Mostra" porta la carta sul punto MOB.
@@ -454,6 +454,33 @@ setInterval(loadImu, 60000);
       const v = inp.value.trim() || '192.168.4.1';
       inp.value = v;
       window.NavigateNode?.setHost?.(v);
+    });
+  }
+}
+
+// ---------- Modalità dimostrativa (Impostazioni, solo app): il nodo finto di demo-node.js ----------
+// Accesa: carta online (il nodo finto non ha la SD) e tutti gli opzionali visibili; spenta:
+// tornano le scelte di prima. La pagina si ricarica, così nessun dato inventato resta.
+{
+  const box = $('#demo-node');
+  if (box && window.NAVIGATE_APP) {
+    $('#demo-row').hidden = false;
+    box.checked = !!window.NavigateNode?.demo;
+    box.addEventListener('change', () => {
+      try {
+        if (box.checked) {
+          localStorage.setItem('nc.demo.saved', JSON.stringify({ tiles: localStorage.getItem('nc.tiles'), options: localStorage.getItem('nc.options') }));
+          localStorage.setItem('nc.tiles', 'online');
+          localStorage.setItem('nc.options', JSON.stringify({ compass: true, n2k: true, ais: true }));
+          localStorage.setItem('nc.demoNode', '1');
+        } else {
+          const sv = JSON.parse(localStorage.getItem('nc.demo.saved') || '{}');
+          for (const [k, v] of [['nc.tiles', sv.tiles], ['nc.options', sv.options]]) { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); }
+          localStorage.removeItem('nc.demoNode');
+          localStorage.removeItem('nc.demo.saved');
+        }
+      } catch { /* storage non disponibile */ }
+      location.reload();
     });
   }
 }
