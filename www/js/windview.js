@@ -3,6 +3,7 @@
 // triangolo del vento reale. Al centro la velocità del vento scelto (apparente o reale, si cambia
 // toccando il quadrante); sotto VMG, velocità sull'acqua e direzione del vento reale.
 // Grafica originale del progetto.
+import { lang } from './i18n.js';
 
 const D2R = Math.PI / 180;
 const KN = 1.943844;
@@ -80,7 +81,7 @@ export function createWind(el) {
   dial.addEventListener('click', toggle);
   dial.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
 
-  const side = (a) => (a < 0 ? 'S' : 'D');
+  const side = (a) => (a < 0 ? (lang === 'en' ? 'P' : 'S') : (lang === 'en' ? 'S' : 'D'));
   const angTxt = (rad) => (num(rad) ? `${Math.round(Math.abs(deg(rad)))}° ${side(rad)}` : '—');
   const kn = (ms, d = 1) => (num(ms) ? (ms * KN).toFixed(d) : '—');
 

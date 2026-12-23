@@ -17,6 +17,7 @@
 
   // Un'immagine del nodo (tasselli della SD): torna un indirizzo blob: da mettere in <img>.
   window.NavigateNode.image = async (path) => {
+    if (window.NavigateDemo) throw new Error('demo');   // il nodo finto non ha la scheda SD
     let b64, type = 'image/jpeg';
     if (P.NodeLink) {
       const r = await P.NodeLink.request({ method: 'GET', path, binary: true });
@@ -32,7 +33,10 @@
     return URL.createObjectURL(new Blob([u8], { type }));
   };
 
+  // Modalità dimostrativa (demo-node.js): risponde il nodo finto dentro il telefono.
+  window.NavigateNode.demo = !!window.NavigateDemo;
   async function send(method, path, type, body) {
+    if (window.NavigateDemo) return window.NavigateDemo.handle(method, path, body);
     if (P.NodeLink) return P.NodeLink.request({ method, path, contentType: type, body });
     const r = await P.CapacitorHttp.request({
       method, url: `http://${nodeHost()}${path}`, headers: type ? { 'Content-Type': type } : {},
