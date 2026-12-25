@@ -40,6 +40,8 @@ public class NodeLinkPlugin extends Plugin {
     private ConnectivityManager cm;
     private volatile Network wifi;
     private final ExecutorService pool = Executors.newFixedThreadPool(3);
+    // Nodo attaccato col cavo USB: se c'e', le richieste passano da li' (CavoLink.java)
+    private CavoLink cavo;
 
     private final ConnectivityManager.NetworkCallback callback = new ConnectivityManager.NetworkCallback() {
         @Override public void onAvailable(Network network) { wifi = network; }
@@ -54,12 +56,14 @@ public class NodeLinkPlugin extends Plugin {
             .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
             .build();
         cm.registerNetworkCallback(req, callback);
+        cavo = new CavoLink(getContext());
     }
 
     @Override
     protected void handleOnDestroy() {
         try { cm.unregisterNetworkCallback(callback); } catch (Exception ignored) { }
         pool.shutdownNow();
+        if (cavo != null) cavo.close();
     }
 
     private SharedPreferences prefs() {
@@ -76,6 +80,7 @@ public class NodeLinkPlugin extends Plugin {
         JSObject r = new JSObject();
         r.put("host", host());
         r.put("wifi", wifi != null);
+        r.put("cable", cavo != null && cavo.connected());
         call.resolve(r);
     }
 
@@ -95,6 +100,23 @@ public class NodeLinkPlugin extends Plugin {
         String body = call.getString("body");
         boolean binary = Boolean.TRUE.equals(call.getBoolean("binary", false));
         pool.execute(() -> {
+            // Prima il cavo, se il nodo e' attaccato; se non risponde si prova la WiFi
+            if (cavo != null && cavo.ensureOpen()) {
+                try {
+                    CavoLink.Reply c = cavo.request(method, path,
+                        body != null && !"GET".equals(method) ? body.getBytes(StandardCharsets.UTF_8) : null);
+                    JSObject r = new JSObject();
+                    r.put("status", c.status);
+                    r.put("contentType", c.contentType);
+                    r.put("via", "cavo");
+                    if (binary) r.put("base64", Base64.encodeToString(c.body, Base64.NO_WRAP));
+                    else r.put("body", new String(c.body, StandardCharsets.UTF_8));
+                    call.resolve(r);
+                    return;
+                } catch (Exception e) {
+                    android.util.Log.w("NodeLink", "cavo: " + e.getMessage() + ", provo la WiFi");
+                }
+            }
             HttpURLConnection conn = null;
             try {
                 URL url = new URL("http://" + host() + path);
