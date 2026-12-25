@@ -1,6 +1,6 @@
 // Solo nell'app (Android e iOS, Capacitor): le richieste /api/… della grafica vanno al nodo Heltec
-// attraverso il telefono. Su Android passa dal plugin NodeLink (NodeLinkPlugin.java), che usa la
-// WiFi del nodo anche se questa non ha internet; su iOS da CapacitorHttp. Le API del core Linux
+// attraverso il telefono, con il plugin NodeLink (NodeLinkPlugin.java su Android, NodeLinkPlugin.swift
+// su iOS), che usa la WiFi del nodo anche se questa non ha internet. Le API del core Linux
 // (/api/v1/…) qui non esistono: rispondono 404 subito.
 // Va caricato come script normale prima dei moduli della pagina.
 (function () {
@@ -20,7 +20,7 @@
     if (window.NavigateDemo) throw new Error('demo');   // il nodo finto non ha la scheda SD
     let b64, type = 'image/jpeg';
     if (P.NodeLink) {
-      const r = await P.NodeLink.request({ method: 'GET', path, binary: true });
+      const r = await P.NodeLink.request({ host: nodeHost(), method: 'GET', path, binary: true });
       if (r.status !== 200) throw new Error(`HTTP ${r.status}`);
       b64 = r.base64; type = r.contentType || type;
     } else {
@@ -37,7 +37,7 @@
   window.NavigateNode.demo = !!window.NavigateDemo;
   async function send(method, path, type, body) {
     if (window.NavigateDemo) return window.NavigateDemo.handle(method, path, body);
-    if (P.NodeLink) return P.NodeLink.request({ method, path, contentType: type, body });
+    if (P.NodeLink) return P.NodeLink.request({ host: nodeHost(), method, path, contentType: type, body });
     const r = await P.CapacitorHttp.request({
       method, url: `http://${nodeHost()}${path}`, headers: type ? { 'Content-Type': type } : {},
       data: body ?? undefined, responseType: 'text', connectTimeout: 3000, readTimeout: 6000,
@@ -49,7 +49,8 @@
   const nativeFetch = window.fetch.bind(window);
   window.fetch = function (input, init = {}) {
     const url = new URL(typeof input === 'string' ? input : input.url, location.href);
-    if (url.origin !== location.origin || !url.pathname.startsWith('/api/')) return nativeFetch(input, init);
+    // Non url.origin: su iOS la pagina è capacitor://localhost e l'origine può risultare "null".
+    if (url.protocol !== location.protocol || url.host !== location.host || !url.pathname.startsWith('/api/')) return nativeFetch(input, init);
     if (url.pathname.startsWith('/api/v1/')) return Promise.resolve(new Response('{}', { status: 404 }));
     const method = (init.method || 'GET').toUpperCase();
     let body = init.body ?? null, type = null;

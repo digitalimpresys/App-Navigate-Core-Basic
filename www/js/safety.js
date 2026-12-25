@@ -41,7 +41,8 @@ const PATHS = ['alarm.*', 'lora.alarm', 'ais.targets', 'nav.position', 'nav.fix'
 let ac = null;
 function audio() {
   if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; } }
-  if (ac.state === 'suspended') ac.resume().catch(() => {});
+  // 'interrupted' è di iOS (telefonata, Siri): va ripreso come 'suspended'.
+  if (ac.state === 'suspended' || ac.state === 'interrupted') ac.resume().catch(() => {});
   return ac;
 }
 addEventListener('pointerdown', () => audio(), { capture: true });
@@ -50,6 +51,8 @@ const audioBlocked = () => !ac || ac.state !== 'running';
 function tones(seq) {
   const a = audio();
   if (!a) return;
+  // iPhone (iOS 17+): l'allarme suona anche con l'interruttore laterale su silenzioso.
+  if (navigator.audioSession) { try { navigator.audioSession.type = 'playback'; } catch { /* non disponibile */ } }
   let t = a.currentTime + 0.02;
   for (const [f, d] of seq) {
     if (f) {
@@ -100,7 +103,8 @@ function coreUrls() {
   if (p.get('mock') === '1') return null;
   const ws = p.get('ws');
   if (ws) return { ws, http: ws.replace(/^ws/, 'http').replace(/\/api\/v1\/stream.*$/, '') };
-  if (!location.protocol.startsWith('http')) return null;
+  // Nell'app iOS la pagina è capacitor://: il nodo c'è lo stesso.
+  if (!location.protocol.startsWith('http') && !window.NAVIGATE_APP) return null;
   return { ws: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/v1/stream`, http: '' };
 }
 
