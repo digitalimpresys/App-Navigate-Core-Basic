@@ -15,7 +15,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         // Play vuole un numero sempre più alto a ogni caricamento: il workflow passa il numero della build.
         versionCode((System.getenv("VERSION_CODE") ?: "1").toInteger())
-        versionName "1.0.1"
+        versionName "1.0.2"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
