@@ -45,8 +45,15 @@ jobs:
         run: |
           echo "$KS" | base64 -d > "$RUNNER_TEMP/upload.jks"
           NC_KEYSTORE="$RUNNER_TEMP/upload.jks" ./gradlew --no-daemon bundleRelease
+          # Certificato della chiave di caricamento (pubblico): serve a Play Console se chiede di cambiarla
+          # (Integrità dell'app -> Richiedi reimpostazione della chiave di caricamento)
+          keytool -export -rfc -keystore "$RUNNER_TEMP/upload.jks" -alias "$NC_KEY_ALIAS" \
+            -storepass "$NC_KEYSTORE_PASSWORD" -file app/build/outputs/bundle/release/upload_certificate.pem
+          keytool -printcert -file app/build/outputs/bundle/release/upload_certificate.pem | grep -i sha
       - uses: actions/upload-artifact@v4
         if: hashFiles('android/app/build/outputs/bundle/release/*.aab') != ''
         with:
           name: navigate-core-junior-play-aab
-          path: android/app/build/outputs/bundle/release/*.aab
+          path: |
+            android/app/build/outputs/bundle/release/*.aab
+            android/app/build/outputs/bundle/release/upload_certificate.pem
