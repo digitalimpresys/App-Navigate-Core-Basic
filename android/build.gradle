@@ -21,6 +21,8 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // usb-serial-for-android (collegamento al nodo col cavo USB)
+        maven { url 'https://jitpack.io' }
     }
 }
 
