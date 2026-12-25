@@ -8,6 +8,10 @@ import { option } from './options.js';
 const KN = 1 / 1.943844;
 const D2R = Math.PI / 180;
 const POLL_MS = 1000;
+// Il nodo risponde a una richiesta per volta e puo' tardare qualche secondo (un T-Deck che ridisegna la
+// carta, i tasselli della SD): scollegato solo dopo FAILS_OFFLINE errori di fila, come nella web app del nodo.
+const FAILS_OFFLINE = 3;
+const STATE_TIMEOUT_MS = 6000;
 
 export function nodeValues(s) {
   const v = {};
@@ -90,7 +94,7 @@ export function nodeValues(s) {
 /** onStatus riceve { kind: 'core', live, simulator, url } come per il core. */
 export function startNodeSource(onMessage, onStatus) {
   const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/v1/stream`;
-  let live = null, first = true, busy = false;
+  let live = null, first = true, busy = false, fails = 0;
   const status = (l) => {
     if (l === live) return;
     live = l;
@@ -101,14 +105,15 @@ export function startNodeSource(onMessage, onStatus) {
     if (busy) return;
     busy = true;
     try {
-      const r = await fetch('/api/state', { cache: 'no-store', signal: AbortSignal.timeout(4000) });
+      const r = await fetch('/api/state', { cache: 'no-store', signal: AbortSignal.timeout(STATE_TIMEOUT_MS) });
       if (!r.ok) throw new Error(r.status);
       const values = nodeValues(await r.json());
       onMessage({ type: first ? 'snapshot' : 'delta', ts: Date.now(), values });
       first = false;
+      fails = 0;
       status(true);
     } catch {
-      status(false);
+      if (++fails >= FAILS_OFFLINE) status(false);
     } finally {
       busy = false;
     }

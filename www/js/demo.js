@@ -5,7 +5,8 @@
 // Pagina aperta da disco o con ?mock=1 (anteprime di sviluppo): sempre in dimostrazione.
 
 const params = new URLSearchParams(location.search);
-const LOCAL = !location.protocol.startsWith('http') || params.get('mock') === '1';
+// Nell'app no: su iOS la pagina è capacitor://, non http.
+const LOCAL = (!location.protocol.startsWith('http') && !window.NAVIGATE_APP) || params.get('mock') === '1';
 let on = LOCAL;
 let started = null;
 

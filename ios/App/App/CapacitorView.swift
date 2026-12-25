@@ -1,10 +1,17 @@
 import SwiftUI
 import Capacitor
 
-public struct CapacitorView: UIViewControllerRepresentable {
-    public func makeUIViewController(context: Context) -> CAPBridgeViewController {
-        CAPBridgeViewController()
+/// La pagina dell'app, con in più il collegamento al nodo (NodeLinkPlugin).
+class NavigateViewController: CAPBridgeViewController {
+    override func capacitorDidLoad() {
+        bridge?.registerPluginInstance(NodeLinkPlugin())
+    }
+}
+
+struct CapacitorView: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> CAPBridgeViewController {
+        NavigateViewController()
     }
 
-    public func updateUIViewController(_ vc: CAPBridgeViewController, context: Context) {}
+    func updateUIViewController(_ vc: CAPBridgeViewController, context: Context) {}
 }

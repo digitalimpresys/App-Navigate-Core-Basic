@@ -7,8 +7,15 @@ struct CapacitorApp: App {
 
     var body: some Scene {
         WindowGroup {
-            CapacitorView()
-                .ignoresSafeArea()
+            // La pagina resta dentro l'area sicura (niente pulsanti sotto la tacca o la barra in
+            // basso); ai bordi c'è lo sfondo dell'app, con l'ora e la batteria in chiaro.
+            ZStack {
+                Color(red: 11 / 255, green: 17 / 255, blue: 24 / 255)
+                    .ignoresSafeArea()
+                CapacitorView()
+                    .ignoresSafeArea(.keyboard)
+            }
+                .preferredColorScheme(.dark)
                 .onOpenURL { url in
                     SceneDelegateProxy.shared.handle(openURL: url)
                 }

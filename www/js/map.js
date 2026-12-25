@@ -107,7 +107,9 @@ export function setSimulated(on) {
 }
 /** Un tassello che non arriva si richiede di nuovo dopo questo tempo. */
 const RETRY_MS = 20000;
-const MAX_LOADING = 3;
+// Nell'app i tasselli vengono dal nodo, che serve una richiesta per volta: uno alla volta, perche' lo
+// stato (barche, allarmi) non resti in coda dietro le carte.
+const MAX_LOADING = window.NAVIGATE_APP ? 1 : 3;
 let loadingTiles = 0;
 /** Dove manca la mappa: grigio neutro, mai l'azzurro del mare. */
 const NO_MAP = '#7d8288';
