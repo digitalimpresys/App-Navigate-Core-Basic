@@ -49,8 +49,10 @@
   const nativeFetch = window.fetch.bind(window);
   window.fetch = function (input, init = {}) {
     const url = new URL(typeof input === 'string' ? input : input.url, location.href);
-    // Non url.origin: su iOS la pagina è capacitor://localhost e l'origine può risultare "null".
-    if (url.protocol !== location.protocol || url.host !== location.host || !url.pathname.startsWith('/api/')) return nativeFetch(input, init);
+    // Solo l'host, non protocollo né origine: su iOS la pagina è capacitor://localhost, ma l'indirizzo del
+    // core che la grafica ricava dal suo ws:// diventa http://localhost (messaggi, letti, tacitazione, dati
+    // utente), e con il protocollo diverso quelle richieste non arrivavano al nodo.
+    if (url.host !== location.host || !url.pathname.startsWith('/api/')) return nativeFetch(input, init);
     if (url.pathname.startsWith('/api/v1/')) return Promise.resolve(new Response('{}', { status: 404 }));
     const method = (init.method || 'GET').toUpperCase();
     let body = init.body ?? null, type = null;
