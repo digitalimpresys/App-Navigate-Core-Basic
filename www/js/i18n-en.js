@@ -244,6 +244,8 @@ export const EN = {
   'Direzione vento': 'Wind direction',
   'Angolo apparente': 'Apparent angle',
   'Temp. acqua': 'Water temp.',
+  'Temp. aria': 'Air temp.',
+  "Velocità sull'acqua": 'Speed through water',
   'Pressione': 'Pressure',
   'Batteria servizi': 'House battery',
   'Batteria motore': 'Engine battery',

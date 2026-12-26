@@ -1126,4 +1126,11 @@ select.set-input { min-width: 240px; }
 }
 @media (max-width: 560px) {
   .brand { font-size: 0; gap: 0; }
+  /* Telefono: il pulsante Notte resta solo icona, cosi' MOB non copre il riquadro GPS */
+  #theme-label { display: none; }
+  .sb-left { overflow: hidden; gap: 6px; }
+  .sb-right { gap: 6px; }
+  /* GPS: solo il pallino colorato e la scritta (i satelliti si vedono nelle Impostazioni) */
+  #sb-gps [data-bind] { display: none; }
+  #sb-gps::after { content: 'GPS'; }
 }
