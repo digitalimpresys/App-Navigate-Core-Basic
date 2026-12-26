@@ -1139,3 +1139,26 @@ select.set-input { min-width: 240px; }
   .mob-btn { min-width: 64px; padding: 0 12px; }
   .alarm-bell { min-width: 44px; padding: 0 9px; }
 }
+
+/* Telefono (Android e iPhone): niente che esca a destra.
+   Impostazioni: le righe vanno a capo e i controlli (menu, pulsanti a scelta, campi) si stringono
+   invece di tenere la loro larghezza fissa, che superava lo schermo. LoRa: la colonna unica si
+   stringe alla larghezza dello schermo. */
+@media (max-width: 600px) {
+  .settings, .settings > * { min-width: 0; max-width: 100%; }
+  .set-row { flex-wrap: wrap; gap: 10px 12px; padding: 12px 14px; }
+  .set-row > span:first-child { flex: 1 1 150px; min-width: 0; }
+  .set-row .set-input { max-width: 100%; }
+  .set-row select.set-input { min-width: 0; flex: 1 1 200px; }
+  .seg { flex-wrap: wrap; max-width: 100%; }
+  .seg button { padding: 0 12px; }
+  .view-boats, .view-logbook { grid-template-columns: minmax(0, 1fr); }
+  .view-boats > *, .view-logbook > * { min-width: 0; }
+}
+/* Telefoni piu' stretti (360 punti, molti Android): del GPS resta il pallino colorato */
+@media (max-width: 380px) {
+  #sb-gps::after { content: ''; }
+  #sb-gps { padding: 0 11px; gap: 0; }
+  .alarm-bell { min-width: 40px; padding: 0 8px; }
+  .sb-left, .sb-right { gap: 5px; }
+}
