@@ -1125,5 +1125,17 @@ select.set-input { min-width: 240px; }
   .left-pager .lp-page > .boat-stage { height: auto; min-height: 0; }
 }
 @media (max-width: 560px) {
-  .brand { font-size: 0; gap: 0; }
+  .brand { font-size: 0; gap: 0; margin-right: 0; }
+  /* Telefono: il pulsante Notte resta solo icona, cosi' MOB non copre il riquadro GPS */
+  #theme-label { display: none; }
+  .sb-left { overflow: hidden; gap: 6px; }
+  .sb-right { gap: 6px; }
+  /* GPS: solo il pallino colorato e la scritta (i satelliti si vedono nelle Impostazioni) */
+  #sb-gps [data-bind] { display: none; }
+  #sb-gps::after { content: 'GPS'; }
+  /* iPhone da 6,1-6,3": pulsanti un po' piu' stretti, cosi' ci sta tutta la barra */
+  .chip { padding: 0 8px; }
+  .statusbar { padding-left: 10px; padding-right: 10px; }
+  .mob-btn { min-width: 64px; padding: 0 12px; }
+  .alarm-bell { min-width: 44px; padding: 0 9px; }
 }
