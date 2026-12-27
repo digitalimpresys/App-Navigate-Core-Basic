@@ -21,16 +21,26 @@ function distBrg(a, b) {
 }
 const ago = (s) => (s < 60 ? 'ora' : s < 3600 ? `${Math.floor(s / 60)} min fa` : `${Math.floor(s / 3600)} h fa`);
 
+// Barche bloccate (richiesta di Apple per le app con messaggi tra utenti, regola 1.2): i loro
+// messaggi non si vedono piu' in questo telefono. La lista resta nel telefono; Sblocca la svuota.
+const BLOCK_KEY = 'nc.blocked';
+// Indirizzo a cui arrivano le segnalazioni dei messaggi offensivi
+const REPORT_EMAIL = 'digital.impresys@gmail.com';
+function loadBlocked() { try { return new Set(JSON.parse(localStorage.getItem(BLOCK_KEY) || '[]')); } catch { return new Set(); } }
+function saveBlocked(b) { try { localStorage.setItem(BLOCK_KEY, JSON.stringify([...b])); } catch { /* niente memoria */ } }
+
 export function createBoatsView(root, { coreBase, onUnread, onOpen }) {
   const list = $('#bt-list', root), chat = $('#bt-chat', root);
   let msgs = [], stamp = null, sel = ALL, error = '';
+  const blocked = loadBlocked();
+  const isBlocked = (m) => !m.mine && blocked.has(String(m.peer));
 
   async function load() {
     const base = coreBase();
     if (base === null) return;
     try {
       const j = await (await fetch(`${base}/api/messages`, { cache: 'no-store' })).json();
-      msgs = Array.isArray(j.messages) ? j.messages : [];
+      msgs = (Array.isArray(j.messages) ? j.messages : []).filter((m) => !isBlocked(m));
       const changed = j.stamp !== stamp;
       stamp = j.stamp;
       onUnread?.(msgs.filter((m) => m.unread).length);
@@ -96,7 +106,7 @@ export function createBoatsView(root, { coreBase, onUnread, onOpen }) {
   function conversations() {
     const c = new Map([[ALL, { id: ALL, name: t('Tutte le barche'), unread: 0, last: null }]]);
     // le navi solo AIS non hanno la chat: si scrive solo alle barche LoRa
-    for (const t of (store.get('ais.targets') || []).filter((x) => x.src !== 'ais')) {
+    for (const t of (store.get('ais.targets') || []).filter((x) => x.src !== 'ais' && !blocked.has(hex(x.mmsi)))) {
       const id = hex(t.mmsi);
       c.set(id, { id, name: t.name || id, unread: 0, last: null, target: t });
     }
@@ -136,15 +146,21 @@ export function createBoatsView(root, { coreBase, onUnread, onOpen }) {
     const draft = old?.value || '', focused = old && document.activeElement === old;
     const c = conversations().find((x) => x.id === sel) || { id: sel, name: sel };
     const rows = msgs.filter((m) => convOf(m) === sel).sort((a, b) => b.age - a.age);
-    chat.innerHTML = `<div class="bt-top"><div class="bt-head">${keep(c.name)}</div><div class="bt-quiet"></div></div>
-      <div class="bt-msgs">${rows.length ? rows.map((m) => `<div class="bt-msg ${m.mine ? 'mine' : ''}">
+    const peerBtn = sel !== ALL
+      ? `<button class="set-btn bt-block" type="button" data-block="${esc(sel)}">${t('Blocca questa barca')}</button>` : '';
+    const blockedNote = blocked.size
+      ? `<div class="bt-blocked muted-s">${t('Barche bloccate')}: ${blocked.size} <button class="set-btn" type="button" data-unblock="1">${t('Sblocca tutte')}</button></div>` : '';
+    chat.innerHTML = `<div class="bt-top"><div class="bt-head">${keep(c.name)}</div>${peerBtn}<div class="bt-quiet"></div></div>
+      ${blockedNote}
+      <div class="bt-msgs">${rows.length ? rows.map((m, i) => `<div class="bt-msg ${m.mine ? 'mine' : ''}">
           ${!m.mine && m.all ? `<div class="bt-from">${keep(m.name || m.peer)}</div>` : ''}
           <div class="bt-text">${keep(m.text)}</div>
-          <div class="bt-meta">${ago(m.age)}${m.mine ? ` · ${STATUS[m.status] || ''}` : ''}</div></div>`).join('')
+          <div class="bt-meta">${ago(m.age)}${m.mine ? ` · ${STATUS[m.status] || ''}` : ''}${!m.mine ? ` · <button class="bt-link" type="button" data-report="${i}">${t('Segnala')}</button> · <button class="bt-link" type="button" data-block="${esc(String(m.peer))}">${t('Blocca')}</button>` : ''}</div></div>`).join('')
         : '<div class="rt-empty">Nessun messaggio</div>'}</div>
       ${error ? `<div class="rt-error">${esc(error)}</div>` : ''}
       <form class="bt-send"><input class="set-input" name="text" maxlength="63" placeholder="Scrivi un messaggio…" autocomplete="off">
         <button class="set-btn primary">Invia</button></form>`;
+    shownRows = rows;
     renderQuiet();
     const box = $('.bt-msgs', chat);
     box.scrollTop = box.scrollHeight;
@@ -153,6 +169,31 @@ export function createBoatsView(root, { coreBase, onUnread, onOpen }) {
     inp.value = draft;
     if (focused) inp.focus();
   }
+
+  // Segnala: prepara un'email allo sviluppatore con il messaggio; Blocca: nasconde la barca in
+  // questo telefono (dopo una conferma) e la toglie dalla chat aperta.
+  let shownRows = [];
+  chat.addEventListener('click', (e) => {
+    const rep = e.target.closest('[data-report]');
+    if (rep) {
+      const m = shownRows[+rep.dataset.report]; if (!m) return;
+      const body = `${t('Segnalo questo messaggio ricevuto in Navigate Core Junior')}:\n\n"${m.text}"\n\n${t('Da')}: ${m.name || ''} (${m.peer})\n${t('Ricevuto')}: ${new Date(Date.now() - (m.age || 0) * 1000).toISOString()}`;
+      location.href = `mailto:${REPORT_EMAIL}?subject=${encodeURIComponent('Navigate Core Junior: ' + t('segnalazione messaggio'))}&body=${encodeURIComponent(body)}`;
+      return;
+    }
+    const blk = e.target.closest('[data-block]');
+    if (blk) {
+      if (!confirm(t('Bloccare questa barca? Non vedrai più i suoi messaggi in questo telefono.'))) return;
+      blocked.add(blk.dataset.block); saveBlocked(blocked);
+      msgs = msgs.filter((m) => !isBlocked(m));
+      if (sel === blk.dataset.block) sel = ALL;
+      renderList(); renderChat();
+      return;
+    }
+    if (e.target.closest('[data-unblock]')) {
+      blocked.clear(); saveBlocked(blocked); stamp = null; load().then(renderChat);
+    }
+  });
 
   // Allarme collisione di questa barca LoRa tacitato fino al riavvio del core (per tutti gli schermi).
   let quietWant = null;            // scelta appena fatta, finché il core non la conferma
