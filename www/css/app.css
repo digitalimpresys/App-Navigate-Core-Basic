@@ -1162,3 +1162,7 @@ select.set-input { min-width: 240px; }
   .alarm-bell { min-width: 40px; padding: 0 8px; }
   .sb-left, .sb-right { gap: 5px; }
 }
+/* Chat: Segnala e Blocca sotto i messaggi ricevuti, Blocca questa barca in alto */
+.bt-link { background: none; border: 0; padding: 6px 2px; min-height: 32px; color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; }
+.bt-block { justify-self: start; }
+.bt-blocked { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
