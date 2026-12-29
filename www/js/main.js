@@ -431,6 +431,8 @@ startDataSource(store.apply, (st) => {
       onOpen: () => openApp('boats'),
     });
     aisView = createAisView($('.view-ais'), { onCount: (n) => { const b = $('#ais-badge'); b.hidden = !n; b.textContent = n; } });
+    // Tasto Chat nella scheda di una barca toccata sul radar o sulla carta
+    document.addEventListener('nc-chat', (e) => { openApp('boats'); boatsView.select(e.detail); });
     if (params.get('mmsi')) aisView.select(params.get('mmsi'));
     if (/^[0-9A-F]{8}$/.test(params.get('peer') || '')) boatsView.select(params.get('peer'));
     trafficDock();
