@@ -1162,7 +1162,12 @@ select.set-input { min-width: 240px; }
   .alarm-bell { min-width: 40px; padding: 0 8px; }
   .sb-left, .sb-right { gap: 5px; }
 }
-/* Chat: Segnala e Blocca sotto i messaggi ricevuti, Blocca questa barca in alto */
+/* Chat: Segnala e Blocca stanno nel menu ⋯ accanto al nome e tenendo premuto un messaggio */
 .bt-link { background: none; border: 0; padding: 6px 2px; min-height: 32px; color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; }
-.bt-block { justify-self: start; }
+.bt-bar { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.bt-bar .bt-head { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bt-icon { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 0; border-radius: 12px; background: transparent; color: var(--text-2); }
+.bt-icon:active { background: var(--panel-2); }
+.bt-icon .ic { width: 24px; height: 24px; }
+.bt-msg:not(.mine) { -webkit-touch-callout: none; }
 .bt-blocked { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }

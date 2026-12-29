@@ -145,7 +145,7 @@
   .boat3d { position: relative; inset: auto; height: 62vh; min-height: 340px; }
   .greeting { left: 16px; top: 8px; }
   .g-hello { font-size: 28px; }
-  .hint { top: auto; bottom: 8px; }
+  .hint { top: auto; bottom: 10px; white-space: nowrap; z-index: 1; }
   .ship-card { left: 24px; right: 24px; top: 70px; width: auto; max-height: calc(62vh - 90px); }
   .lights-panel, .view-bar, .enter-row { position: static; width: auto; }
   .view-bar { flex-direction: column; align-items: stretch; }
@@ -159,3 +159,6 @@
 body.sky-bright .greeting { color: #0b1d33; }
 body.sky-bright .g-date, body.sky-bright .g-sky { color: #1f3b5a; text-shadow: 0 1px 2px rgba(255,255,255,.5); }
 body.sky-bright .hint { color: #0b1d33; }
+/* Telefono e tablet verticale: sta sul disegno della barca, chiaro su scuro (prima testo scuro su
+   fondo scuro, sembrava un alone nero sopra Plancia) */
+@media (max-width: 900px) { .hint, body.sky-bright .hint { color: #fff; background: rgba(10,20,32,.72); } }

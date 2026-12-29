@@ -1,0 +1,262 @@
+/* Solo telefoni. Il tablet (orizzontale e verticale) non entra in nessuna di queste regole.
+   - In verticale: larghezza fino a 540 punti. Non si guarda l'orientamento: con la tastiera aperta
+     Android accorcia la pagina e un telefono in verticale risulterebbe "orizzontale".
+   - In orizzontale: 541-1000 punti di larghezza e al massimo 500 di altezza. Oltre i 1000 e' un
+     tablet con la tastiera aperta. */
+
+.panel-full, .bt-back { display: none; }
+
+/* ==================== Tutti i telefoni ==================== */
+@media (max-width: 540px), (min-width: 541px) and (max-width: 1000px) and (max-height: 500px) {
+  html, body { overflow: hidden; }
+  .app, .home { height: 100vh; height: 100dvh; min-height: 0; }
+  .stage { padding: 0 10px; min-height: 0; }
+  .view-settings, .view-instruments { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+
+  /* Il menu e' sempre in vista: niente linguetta */
+  .dock-handle { display: none; }
+  .app > .dock, .app > .dock.open {
+    position: static; z-index: auto; transform: none; opacity: 1; pointer-events: auto; transition: none;
+    max-width: none; min-width: 0; margin: 0; border-radius: 0; box-shadow: none; gap: 0;
+    background: var(--panel); -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  .dock-btn { min-width: 0; padding: 4px 0; gap: 3px; align-content: center; border-radius: 12px; }
+  .dock-btn .ic { width: 24px; height: 24px; }
+  .dock-btn.active { background: color-mix(in srgb, var(--accent) 14%, transparent); border-color: transparent; box-shadow: none; }
+  .dock-badge { top: 0; right: 50%; margin-right: -24px; min-width: 18px; height: 18px; line-height: 18px; font-size: 11px; }
+
+  /* Allarme: la scritta non si taglia mai, i pulsanti vanno sotto */
+  .alarm-bar { padding: 0 10px 6px; }
+  .alarm-one { flex-wrap: wrap; gap: 6px 8px; padding: 8px 10px; font-size: 14px; line-height: 1.3; }
+  .alarm-one .alarm-text { flex: 1 1 100%; white-space: normal; }
+  .alarm-one .alarm-btns { flex: 1 1 100%; }
+  .alarm-one .alarm-btns .set-btn { flex: 1 1 auto; min-height: 40px; padding: 0 10px; font-size: 14px; }
+
+  /* Navigazione: strumenti compatti */
+  /* I quadranti sono tondi: velocita', prua e sbandamento stanno negli angoli vuoti, cosi' bussola,
+     radar e vento prendono tutta l'altezza. La Strada e' un rettangolo: resta sotto. */
+  .boat-panel { position: relative; padding: 4px 0 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .hero, .left-pager { grid-area: 1 / 1; }
+  .hero { position: relative; z-index: 2; pointer-events: none; align-items: flex-start; padding: 0 4px; }
+  .heel { position: absolute; left: -10px; bottom: 40px; }
+  [data-page="2"] .heel { bottom: 52px; }
+  [data-page="3"] .heel { bottom: 80px; }
+  [data-page="1"] .heel { left: calc(50% - 60px); top: 0; bottom: auto; }
+  .left-pager #lp-highway { padding-top: 60px; }
+  .hero-value { font-size: 44px; }
+  .hero-unit { font-size: 12px; margin-top: 3px; white-space: nowrap; }
+  .hero-side { gap: 0; padding: 0; }
+  .kv { gap: 6px; }
+  .kv .v { font-size: 20px; min-width: 0; }
+  .kv .k { font-size: 10px; letter-spacing: .04em; }
+  .heel-svg { width: 104px; height: 60px; max-width: none; }
+  .left-pager .lp-view { height: auto; min-height: 0; }
+  #boat-stage svg.scene, #boat-stage.low svg.scene { height: min(116cqh, 90cqw); align-self: end; margin: 0 0 -7cqh; }
+  /* Radar: il cerchio usa tutto il riquadro, le scritte negli angoli */
+  .lp-range { top: auto; bottom: 18px; right: 2px; padding: 5px 7px; font-size: 11px; }
+  #rd-note > div:first-child:not(.lp-alarm) { position: absolute; right: 2px; bottom: 50px; width: 74px; white-space: normal; text-align: right; font-size: 10px; line-height: 1.2; }
+  /* Vento */
+  .wv { padding: 0; gap: 4px; }
+  .wv-row { gap: 5px; }
+  .wv-row > div { padding: 3px 6px; border-radius: 10px; }
+  .wv-row span { font-size: 10px; letter-spacing: -.01em; }
+  .wv-row b { font-size: 14px; }
+  .wv-read { top: 74%; padding: 2px 8px 3px; min-width: 0; }
+  .wv-mode { font-size: 9px; }
+  .wv-speed { font-size: clamp(18px, 12cqmin, 34px); }
+  .wv-speed small { font-size: 11px; }
+  .wv-angle { font-size: 11px; line-height: 1.2; }
+  .view-nav:not(.instr-full) .wv > .lp-note { display: none; }
+  .lp-note { padding: 0; }
+  .lp-note .lp-warn { font-size: min(10.5px, 2.6vw); letter-spacing: -.01em; }
+  .lp-dots { align-items: center; gap: 2px; padding: 2px 0 0; }
+  .lp-dots button { min-height: 32px; padding: 4px 9px; white-space: nowrap; }
+  .panel-full { display: grid; place-items: center; margin-left: auto; }
+  .panel-full .ic { width: 18px; height: 18px; }
+  .view-nav .tiles.tiles-compact { gap: 6px; padding: 4px 0 4px; }
+  .tiles-compact .tile { padding: 4px 8px 5px; border-radius: 12px; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; }
+  .tiles-compact .t-label { font-size: 10px; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #tile-cpa .t-label { font-size: 0; }
+  #tile-cpa .t-label::after { content: 'CPA min.'; font-size: 10px; }   /* uguale in italiano e in inglese */
+  .tiles-compact .t-value { font-size: 16px; }
+  .tiles-compact .t-value small { font-size: 10px; margin-left: 2px; }
+  .tiles-compact .t-sub { grid-column: 1 / -1; font-size: 11px; line-height: 1.25; white-space: normal; text-overflow: clip; }
+  .view-nav.instr-full .map-panel { display: none; }
+  .view-nav.instr-full #boat-stage svg.scene { align-self: center; margin: 0; height: min(100cqh, 96cqw); }
+  .view-nav.instr-full .lp-note > div { white-space: normal; }
+
+  /* Carta: pulsanti piu' piccoli; + e - solo a tutto schermo (altrimenti si allarga con due dita) */
+  .map-panel { height: auto; margin: 4px 0 6px; border-radius: 18px; }
+  .round { width: 44px; height: 44px; font-size: 22px; }
+  .map-controls, .rt-map .map-controls { top: 8px; right: 8px; gap: 8px; }
+  .view-nav:not(.map-full) #zoom-in, .view-nav:not(.map-full) #zoom-out { display: none; }
+  .map-top { top: 8px; left: 8px; right: 62px; }
+  .pos { padding: 4px 10px; font-size: 12px; border-radius: 10px; display: flex; flex-wrap: wrap; gap: 0 10px; }
+  /* Rotta: una riga sola, e solo se c'e' una rotta attiva */
+  .wp-card { left: 8px; right: 62px; top: 40px; bottom: auto; min-width: 0; padding: 5px 10px; border-radius: 12px; display: flex; align-items: center; gap: 10px; }
+  .map-panel:not(.has-route) .wp-card { display: none; }
+  .wp-head { margin: 0; flex: 1 1 0; min-width: 0; }
+  .wp-head > div { min-width: 0; }
+  .wp-icon, .wp-route { display: none; }
+  .wp-name { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wp-grid { display: flex; gap: 10px; flex: none; }
+  .wp-grid .k { font-size: 9px; }
+  .wp-grid .v { font-size: 13px; white-space: nowrap; }
+  .wp-grid > div:nth-child(4) { display: none; }
+
+  /* Finestra Allarmi: i pulsanti vanno a capo, due per riga */
+  .alarm-panel { padding: 60px 10px 10px; }
+  .ap-sheet { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  .ap-list { grid-template-columns: minmax(0, 1fr); }
+  .ap-list .alarm { padding: 10px; }
+  .ap-list .alarm-text { min-width: 0; flex: 1 1 100%; }
+  .ap-list .alarm-btns { flex: 1 1 100%; flex-wrap: wrap; }
+  .ap-list .alarm-btns .set-btn { flex: 1 1 40%; padding: 4px 8px; }
+
+  /* Chat */
+  .bt-side, .bt-chat { border-radius: 18px; padding: 10px; }
+  .bt-chat { gap: 8px; }
+  .bt-row { flex: none; }
+  .bt-msg { max-width: 85%; }
+  .bt-quiet .bt-quiet-q { display: none; }
+  .bt-quiet .set-btn { min-height: 40px; padding: 0 12px; font-size: 13px; }
+  .bt-send { gap: 8px; }
+  .bt-send .set-input { min-width: 0; min-height: 46px; }
+  .bt-send .set-btn { min-height: 46px; padding: 0 16px; }
+
+  /* Home: tutto in una schermata, Plancia sempre in vista */
+  .home-stage { padding: 0 10px 10px; gap: 8px; min-height: 0; }
+  .boat3d { position: relative; inset: auto; height: auto; min-height: 0; }
+  .g-hello { font-size: 24px; }
+  .g-date { font-size: 14px; margin-top: 2px; }
+  .lights-panel { position: static; width: auto; padding: 10px; gap: 8px; border-radius: 18px; grid-template-rows: auto; }
+  .lp-head h2 { font-size: 15px; }
+  .seg-wide button { min-height: 40px; font-size: 13px; padding: 0 2px; }
+  .lp-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .light-row { grid-template-columns: 18px minmax(0, 1fr); gap: 8px; min-height: 34px; padding: 4px 10px; border-radius: 11px; }
+  .lamp { width: 16px; height: 16px; }
+  .l-name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .l-sub, .l-state { display: none; }
+  .view-chip { display: none; }
+  .view-btns { overflow: visible; }
+  .view-btns button { min-width: 0; min-height: 40px; flex: 1; font-size: 13px; padding: 0 4px; }
+  .enter-row, .view-bar { position: static; width: auto; }
+  .enter-row .enter { flex: 1; min-width: 0; height: 52px; }
+}
+
+/* ==================== Telefono in verticale ==================== */
+@media (max-width: 540px) {
+  .app { grid-template-rows: 52px auto minmax(0, 1fr) auto; }
+  .app > .dock, .app > .dock.open {
+    justify-content: space-between; overflow: hidden;
+    padding: 3px 4px calc(3px + env(safe-area-inset-bottom, 0px));
+    border: 0; border-top: 1px solid var(--line);
+  }
+  .dock-btn { flex: 1 1 0; height: 52px; font-size: 10px; }
+  /* Con Strumenti o AIS accesi le voci sono 7 o 8: resta la scritta solo di quella aperta */
+  .dock.many .dock-btn:not(.active) span { display: none; }
+  .dock.many .dock-btn.active { flex: 0 0 auto; padding: 4px 6px; }
+  /* Mentre si scrive la barra lascia il posto alla tastiera */
+  .app.typing > .dock { display: none; }
+
+  .view-nav { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 60fr) minmax(0, 40fr); gap: 0; }
+  .view-nav.map-full, .view-nav.instr-full { grid-template-rows: minmax(0, 1fr); }
+
+  /* Chat: prima l'elenco delle barche, poi la conversazione a tutto schermo */
+  .view-boats:not(.view-ais) { grid-template-rows: minmax(0, 1fr); padding-bottom: 6px; }
+  .view-boats:not(.view-ais) > .bt-chat { display: none; }
+  .view-boats.chat-open > .bt-side { display: none; }
+  .view-boats.chat-open > .bt-chat { display: grid; }
+  .bt-back { display: grid; }
+
+  .home { grid-template-rows: 52px auto minmax(0, 1fr); }
+  .home-stage { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto auto; }
+  .ship-card { left: 16px; right: 16px; top: 60px; width: auto; max-height: calc(100% - 80px); }
+}
+/* Telefoni bassi: con un allarme aperto i riquadri lasciano il posto alla bussola */
+@media (max-width: 540px) and (max-height: 720px) {
+  .alarm-bar:not([hidden]) ~ .stage .view-nav:not(.instr-full) .tiles { display: none; }
+}
+@media (max-width: 380px) {
+  .tiles-compact .tile { padding: 4px 6px 5px; }
+  .tiles-compact .t-sub { font-size: 10px; letter-spacing: -.02em; }
+  .tiles-compact .t-label { font-size: 9px; }
+  .tiles-compact .t-value { font-size: 15px; }
+  .hero-value { font-size: 38px; }
+  .kv .v { font-size: 19px; }
+  .lp-dots button { padding: 4px 6px; }
+  .wp-grid > div:nth-child(2) { display: none; }
+  .dock-btn { font-size: 9.5px; }
+}
+
+/* ==================== Telefono in orizzontale: due colonne, come sul tablet ==================== */
+@media (min-width: 541px) and (max-width: 1000px) and (max-height: 500px) {
+  .app { grid-template-columns: 54px minmax(0, 1fr); grid-template-rows: 46px auto minmax(0, 1fr); }
+  .app > .statusbar, .app > .alarm-bar { grid-column: 1 / -1; }
+  .app > main { grid-column: 2; }
+  .stage { padding: 0 10px 0 8px; }
+  /* Menu: colonna di sole icone a sinistra */
+  .app > .dock, .app > .dock.open {
+    grid-row: 3; grid-column: 1; flex-direction: column; justify-content: space-evenly;
+    overflow-x: hidden; overflow-y: auto; padding: 2px 4px 6px; border: 0; border-right: 1px solid var(--line);
+  }
+  .dock-btn { flex: 1 1 0; max-height: 52px; min-height: 28px; width: 100%; height: auto; }
+  .dock-btn span { display: none; }
+
+  .alarm-one { flex-wrap: nowrap; padding: 5px 8px 5px 14px; }
+  .alarm-one .alarm-text { flex: 1 1 auto; }
+  .alarm-one .alarm-btns { flex: none; }
+
+  .view-nav { grid-template-columns: minmax(0, 44%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 10px; }
+  .view-nav.map-full, .view-nav.instr-full { grid-template-columns: minmax(0, 1fr); }
+  .lp-note .lp-warn { font-size: 9.8px; }
+  .tiles-compact .t-value { font-size: 14px; }
+  .tiles-compact .t-sub { font-size: 10px; letter-spacing: -.02em; }
+  .hero-value { font-size: 38px; }
+  .heel-svg { height: 52px; }
+  .map-panel { margin: 4px 0 8px; }
+
+  .view-boats { grid-template-columns: 220px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 10px; }
+  .view-routes { grid-template-columns: minmax(0, 1fr) minmax(0, 46%); grid-template-rows: minmax(0, 1fr); gap: 10px; padding-bottom: 8px; }
+  .side-title { font-size: 16px; }
+
+  .home { grid-template-rows: 46px auto minmax(0, 1fr); }
+  .home-stage { display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: minmax(0, 1fr) auto auto; }
+  .boat3d { grid-column: 1; grid-row: 1 / -1; }
+  .lp-head { display: none; }
+  .light-row { min-height: 32px; }
+  .lights-panel { grid-column: 2; grid-row: 1; align-content: start; overflow-y: auto; }
+  .view-bar { grid-column: 2; grid-row: 2; }
+  .view-btns { width: 100%; }
+  .enter-row { grid-column: 2; grid-row: 3; }
+  .enter-row .enter { height: 46px; }
+  .ship-card { left: 16px; top: 50px; width: 300px; max-height: calc(100% - 60px); }
+}
+/* Orizzontale molto basso (barre di Android in vista): niente riquadri, bussola piu' grande */
+@media (min-width: 541px) and (max-width: 1000px) and (max-height: 350px) {
+  .view-nav:not(.instr-full) .tiles { display: none; }
+  /* con un allarme aperto resta posto per il radar */
+  .hero-value { font-size: 28px; }
+  .hero-unit { font-size: 11px; margin-top: 1px; }
+  .kv .v { font-size: 17px; }
+  .heel-svg { height: 38px; }
+  .lp-dots { gap: 0; }
+  .lp-dots button { min-height: 28px; padding: 2px 5px; font-size: 11px; letter-spacing: 0; }
+  .dock-btn { min-height: 20px; }
+  .dock-btn .ic { width: 20px; height: 20px; }
+  .lp-note { line-height: 1.15; }
+  .left-pager #lp-highway { padding-top: 44px; }
+  .wv-row { gap: 3px; }
+  .wv-row > div { padding: 2px 4px; }
+  .wv-row span { font-size: 8.5px; }
+  .wv-row b { font-size: 11px; letter-spacing: -.02em; }
+  .lp-note .lp-warn { font-size: 8.5px; }
+  .light-row { min-height: 26px; padding: 2px 10px; }
+}
+/* Telefoni piccoli in orizzontale: del nome resta il logo, cosi' MOB e GPS ci stanno */
+@media (min-width: 541px) and (max-width: 760px) and (max-height: 500px) {
+  .brand { font-size: 0; gap: 0; margin-right: 0; }
+}
+@media (min-width: 541px) and (max-width: 1000px) and (max-height: 500px) {
+  .alarm-bar:not([hidden]) ~ .stage .view-nav:not(.instr-full) .tiles { display: none; }
+}

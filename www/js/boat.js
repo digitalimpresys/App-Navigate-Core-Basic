@@ -48,6 +48,8 @@ function windArrow(cls, letter) {
   </g>`;
 }
 
+const PHONE = matchMedia('(max-width: 540px), (min-width: 541px) and (max-width: 1000px) and (max-height: 500px)');
+
 export function createBoat(container) {
   const waves = Array.from({ length: 46 }, () => ({
     x: Math.random() * 360 - 180,
@@ -192,9 +194,11 @@ export function createBoat(container) {
       const txt = behind ? `WP ${d}°${d === 180 ? '' : ' ' + t(rel > 0 ? 'a dritta' : 'a sinistra')}` : wpLabel;
       if (txt !== wpShown) { el.wpName.textContent = wpShown = txt; nameW = 0; }
       if (!nameW) nameW = el.wpName.offsetWidth;
-      const x = cw / 2 + Math.max(-1, Math.min(1, rel / 90)) * (cw / 2 - 20);
+      // Telefono: ai lati in alto ci sono velocita' e prua, il nome resta nel mezzo
+      const side = PHONE.matches ? Math.min(118, cw * 0.32) : 20;
+      const x = cw / 2 + Math.max(-1, Math.min(1, rel / 90)) * (cw / 2 - side);
       el.wpTri.style.transform = `translate(${(x - 10).toFixed(1)}px, 0) rotate(${behind ? (rel > 0 ? -90 : 90) : 0}deg)`;
-      el.wpName.style.transform = `translate(${Math.max(4, Math.min(cw - nameW - 4, x - nameW / 2)).toFixed(1)}px, 0)`;
+      el.wpName.style.transform = `translate(${Math.max(side - 16, Math.min(cw - nameW - side + 16, x - nameW / 2)).toFixed(1)}px, 0)`;
     }
 
     // Randa: ruota attorno all'albero verso sottovento, con pancia.

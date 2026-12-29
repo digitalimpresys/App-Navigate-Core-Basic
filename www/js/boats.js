@@ -4,6 +4,7 @@
 import * as store from './store.js';
 import { keep, lang, t } from './i18n.js';
 import { loraQuiet } from './safety.js';
+import { choose } from './dialogs.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -33,6 +34,9 @@ export function createBoatsView(root, { coreBase, onUnread, onOpen }) {
   const list = $('#bt-list', root), chat = $('#bt-chat', root);
   let msgs = [], stamp = null, sel = ALL, error = '';
   const blocked = loadBlocked();
+  // Telefono in verticale: prima l'elenco, poi la conversazione a tutto schermo (css/phone.css).
+  const openChat = (on) => root.classList.toggle('chat-open', on);
+  const chatSeen = () => root.classList.contains('active') && chat.offsetWidth > 0;
   const isBlocked = (m) => !m.mine && blocked.has(String(m.peer));
 
   async function load() {
@@ -66,7 +70,9 @@ export function createBoatsView(root, { coreBase, onUnread, onOpen }) {
     for (const m of fresh) seenMsgs.push({ c: convOf(m), text: m.text, t: arrived(m) });
     while (seenMsgs.length > 300) seenMsgs.shift();
     if (firstLoad) { firstLoad = false; return; } // all'apertura della pagina basta il numerino
-    const show = fresh.filter((m) => !(root.classList.contains('active') && convOf(m) === sel));
+    const show = fresh.filter((m) => !(chatSeen() && convOf(m) === sel));
+    // Telefono con l'elenco aperto: il numerino e' gia' sulla riga della barca, basta il suono
+    if (show.length && root.classList.contains('active') && !chatSeen()) { beep(); renderList(); return; }
     if (show.length) showToast(show[show.length - 1], show.length);
   }
   function beep() {
@@ -97,7 +103,7 @@ export function createBoatsView(root, { coreBase, onUnread, onOpen }) {
       <button class="pil-open lt-x" type="button" aria-label="${t('Chiudi')}"><svg viewBox="0 0 24 24" class="ic"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
     document.body.appendChild(toast);
     toast.querySelector('.lt-x').addEventListener('click', hideToast);
-    toast.querySelector('.lt-open').addEventListener('click', () => { hideToast(); sel = conv; onOpen?.(); });
+    toast.querySelector('.lt-open').addEventListener('click', () => { hideToast(); sel = conv; onOpen?.(); openChat(true); markRead(); });
     toastTimer = setTimeout(hideToast, 30000);
     beep();
   }
@@ -122,7 +128,7 @@ export function createBoatsView(root, { coreBase, onUnread, onOpen }) {
   }
 
   async function markRead() {
-    if (!root.classList.contains('active') || !msgs.some((m) => m.unread && convOf(m) === sel)) return;
+    if (!chatSeen() || !msgs.some((m) => m.unread && convOf(m) === sel)) return;
     const body = new URLSearchParams(sel === ALL ? { all: '1' } : { peer: sel });
     await fetch(`${coreBase()}/api/messages/read`, { method: 'POST', body }).catch(() => {});
   }
@@ -146,16 +152,16 @@ export function createBoatsView(root, { coreBase, onUnread, onOpen }) {
     const draft = old?.value || '', focused = old && document.activeElement === old;
     const c = conversations().find((x) => x.id === sel) || { id: sel, name: sel };
     const rows = msgs.filter((m) => convOf(m) === sel).sort((a, b) => b.age - a.age);
-    const peerBtn = sel !== ALL
-      ? `<button class="set-btn bt-block" type="button" data-block="${esc(sel)}">${t('Blocca questa barca')}</button>` : '';
+    const moreBtn = sel !== ALL || rows.some((m) => !m.mine)
+      ? `<button class="bt-icon" type="button" data-more="1" aria-label="${t('Segnala o blocca')}"><svg viewBox="0 0 24 24" class="ic"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.4"/></svg></button>` : '';
     const blockedNote = blocked.size
       ? `<div class="bt-blocked muted-s">${t('Barche bloccate')}: ${blocked.size} <button class="set-btn" type="button" data-unblock="1">${t('Sblocca tutte')}</button></div>` : '';
-    chat.innerHTML = `<div class="bt-top"><div class="bt-head">${keep(c.name)}</div>${peerBtn}<div class="bt-quiet"></div></div>
+    chat.innerHTML = `<div class="bt-top"><div class="bt-bar"><button class="bt-icon bt-back" type="button" data-back="1" aria-label="${t('Elenco delle barche')}"><svg viewBox="0 0 24 24" class="ic"><path d="M15 5l-7 7 7 7"/></svg></button><div class="bt-head">${keep(c.name)}</div>${moreBtn}</div><div class="bt-quiet"></div></div>
       ${blockedNote}
-      <div class="bt-msgs">${rows.length ? rows.map((m, i) => `<div class="bt-msg ${m.mine ? 'mine' : ''}">
+      <div class="bt-msgs">${rows.length ? rows.map((m, i) => `<div class="bt-msg ${m.mine ? 'mine' : ''}" data-row="${i}">
           ${!m.mine && m.all ? `<div class="bt-from">${keep(m.name || m.peer)}</div>` : ''}
           <div class="bt-text">${keep(m.text)}</div>
-          <div class="bt-meta">${ago(m.age)}${m.mine ? ` · ${STATUS[m.status] || ''}` : ''}${!m.mine ? ` · <button class="bt-link" type="button" data-report="${i}">${t('Segnala')}</button> · <button class="bt-link" type="button" data-block="${esc(String(m.peer))}">${t('Blocca')}</button>` : ''}</div></div>`).join('')
+          <div class="bt-meta">${ago(m.age)}${m.mine ? ` · ${STATUS[m.status] || ''}` : ''}</div></div>`).join('')
         : '<div class="rt-empty">Nessun messaggio</div>'}</div>
       ${error ? `<div class="rt-error">${esc(error)}</div>` : ''}
       <form class="bt-send"><input class="set-input" name="text" maxlength="63" placeholder="Scrivi un messaggio…" autocomplete="off">
@@ -165,31 +171,60 @@ export function createBoatsView(root, { coreBase, onUnread, onOpen }) {
     const box = $('.bt-msgs', chat);
     box.scrollTop = box.scrollHeight;
     $('.bt-send', chat).addEventListener('submit', send);
+    // Toccando Invia la tastiera resta aperta: si puo' scrivere il messaggio dopo
+    $('.bt-send .set-btn', chat).addEventListener('mousedown', (e) => e.preventDefault());
     const inp = $('.bt-send input', chat);
     inp.value = draft;
     if (focused) inp.focus();
   }
 
   // Segnala: prepara un'email allo sviluppatore con il messaggio; Blocca: nasconde la barca in
-  // questo telefono (dopo una conferma) e la toglie dalla chat aperta.
+  // questo telefono (dopo una conferma) e la toglie dalla chat aperta. Si aprono dal menu ⋯ accanto
+  // al nome o tenendo premuto un messaggio ricevuto (regola 1.2 di Apple: devono esserci).
   let shownRows = [];
+  function report(m) {
+    const body = `${t('Segnalo questo messaggio ricevuto in Navigate Core Junior')}:\n\n"${m.text}"\n\n${t('Da')}: ${m.name || ''} (${m.peer})\n${t('Ricevuto')}: ${new Date(Date.now() - (m.age || 0) * 1000).toISOString()}`;
+    location.href = `mailto:${REPORT_EMAIL}?subject=${encodeURIComponent('Navigate Core Junior: ' + t('segnalazione messaggio'))}&body=${encodeURIComponent(body)}`;
+  }
+  function block(peer) {
+    if (!confirm(t('Bloccare questa barca? Non vedrai più i suoi messaggi in questo telefono.'))) return;
+    blocked.add(peer); saveBlocked(blocked);
+    msgs = msgs.filter((m) => !isBlocked(m));
+    if (sel === peer) { sel = ALL; openChat(false); }
+    renderList(); renderChat();
+  }
+  // Un messaggio (tenuto premuto) o, dal menu ⋯, l'ultimo ricevuto da quella barca.
+  async function actions(peer, name, m, one) {
+    const what = await choose(name, [
+      ...(m ? [['report', t(one ? 'Segnala questo messaggio' : 'Segnala l\'ultimo messaggio ricevuto')]] : []),
+      ['block', t('Blocca questa barca')]]);
+    if (what === 'report') report(m); else if (what === 'block') block(peer);
+  }
+  async function moreMenu() {
+    const got = shownRows.filter((m) => !m.mine);     // dal più vecchio al più recente
+    let peer = sel;
+    if (sel === ALL) {
+      const who = [...new Map(got.map((m) => [String(m.peer), m.name || String(m.peer)])).entries()];
+      peer = who.length > 1 ? await choose(t('Quale barca?'), who) : who[0]?.[0];
+      if (!peer) return;
+    }
+    const last = got.filter((m) => String(m.peer) === peer).pop();
+    actions(peer, conversations().find((x) => x.id === peer)?.name || last?.name || peer, last, false);
+  }
+  let hold = null;
+  const holdEnd = () => { clearTimeout(hold?.timer); hold = null; };
+  chat.addEventListener('pointerdown', (e) => {
+    holdEnd();
+    const m = shownRows[+e.target.closest('.bt-msg')?.dataset.row];
+    if (!m || m.mine) return;
+    hold = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { hold = null; actions(String(m.peer), m.name || String(m.peer), m, true); }, 550) };
+  });
+  chat.addEventListener('pointermove', (e) => { if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10) holdEnd(); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) chat.addEventListener(ev, holdEnd);
+  chat.addEventListener('contextmenu', (e) => { if (e.target.closest('.bt-msg')) e.preventDefault(); });
   chat.addEventListener('click', (e) => {
-    const rep = e.target.closest('[data-report]');
-    if (rep) {
-      const m = shownRows[+rep.dataset.report]; if (!m) return;
-      const body = `${t('Segnalo questo messaggio ricevuto in Navigate Core Junior')}:\n\n"${m.text}"\n\n${t('Da')}: ${m.name || ''} (${m.peer})\n${t('Ricevuto')}: ${new Date(Date.now() - (m.age || 0) * 1000).toISOString()}`;
-      location.href = `mailto:${REPORT_EMAIL}?subject=${encodeURIComponent('Navigate Core Junior: ' + t('segnalazione messaggio'))}&body=${encodeURIComponent(body)}`;
-      return;
-    }
-    const blk = e.target.closest('[data-block]');
-    if (blk) {
-      if (!confirm(t('Bloccare questa barca? Non vedrai più i suoi messaggi in questo telefono.'))) return;
-      blocked.add(blk.dataset.block); saveBlocked(blocked);
-      msgs = msgs.filter((m) => !isBlocked(m));
-      if (sel === blk.dataset.block) sel = ALL;
-      renderList(); renderChat();
-      return;
-    }
+    if (e.target.closest('[data-back]')) { openChat(false); renderList(); return; }
+    if (e.target.closest('[data-more]')) { moreMenu(); return; }
     if (e.target.closest('[data-unblock]')) {
       blocked.clear(); saveBlocked(blocked); stamp = null; load().then(renderChat);
     }
@@ -206,7 +241,7 @@ export function createBoatsView(root, { coreBase, onUnread, onOpen }) {
     const q = quietWant && quietWant.id === sel ? quietWant.on : !!tg.quiet;
     el.innerHTML = q
       ? `<span class="muted-s">${t('Allarme collisione tacitato fino al riavvio')}</span><button class="set-btn" data-quiet="0">${t('Riattiva allarme')}</button>`
-      : `<span class="muted-s">${t('Amico sempre vicino o in regata?')}</span><button class="set-btn" data-quiet="1">${t('Tacita allarme di questa barca')}</button>`;
+      : `<span class="muted-s bt-quiet-q">${t('Amico sempre vicino o in regata?')}</span><button class="set-btn" data-quiet="1">${t('Tacita allarme di questa barca')}</button>`;
   }
   chat.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-quiet]'); if (!b) return;
@@ -238,6 +273,7 @@ export function createBoatsView(root, { coreBase, onUnread, onOpen }) {
     const b = e.target.closest('[data-conv]');
     if (!b) return;
     sel = b.dataset.conv; error = '';
+    openChat(true);
     renderList(); renderChat(); markRead();
   });
 
@@ -249,5 +285,5 @@ export function createBoatsView(root, { coreBase, onUnread, onOpen }) {
   });
 
   load();
-  return { select: (id) => { sel = id; error = ''; if (root.classList.contains('active')) { renderList(); renderChat(); markRead(); } }, show: () => { renderList(); renderChat(); markRead(); load(); if (toast && root.classList.contains('active')) hideToast(); } };
+  return { select: (id) => { sel = id; error = ''; openChat(true); if (root.classList.contains('active')) { renderList(); renderChat(); markRead(); } }, show: () => { openChat(false); renderList(); renderChat(); markRead(); load(); if (toast && root.classList.contains('active')) hideToast(); } };
 }

@@ -109,6 +109,22 @@ document.querySelectorAll('.dock-btn').forEach((b) => b.addEventListener('click'
   };
   new MutationObserver(label).observe(dock, { subtree: true, attributes: true, childList: true, characterData: true });
   label();
+  // Telefono: con piu' di 6 voci la barra in basso mostra solo il nome di quella aperta.
+  const many = () => dock.classList.toggle('many', dock.querySelectorAll('.dock-btn:not([hidden])').length > 6);
+  new MutationObserver(many).observe(dock, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  many();
+  // Telefono: mentre si scrive la barra lascia il posto alla tastiera.
+  const typing = (el) => el?.matches?.('textarea, input:not([type=checkbox]):not([type=radio]):not([type=range])');
+  const app = $('.app');
+  // Con un attimo di ritardo: spostando la pagina subito, il tocco in corso (Invia) finirebbe altrove.
+  let typTimer = 0;
+  const typed = () => { clearTimeout(typTimer); typTimer = setTimeout(() => {
+    const on = !!typing(document.activeElement), was = app.classList.contains('typing');
+    app.classList.toggle('typing', on);
+    if (was && !on && innerWidth <= 540) scrollTo(0, 0);   // iPhone: la pagina resta spostata in su dopo la tastiera
+  }, 200); };
+  document.addEventListener('focusin', typed);
+  document.addEventListener('focusout', typed);
 }
 if (params.get('app')) openApp(params.get('app'));
 
@@ -135,7 +151,7 @@ const heel = createHeel($('#heel'));
 const highway = createHighway($('#lp-highway'));
 const radar = createRadar($('#lp-radar'));
 const wind = createWind($('#lp-wind'));
-const pager = createPager($('#left-pager'), (i) => { highway.setVisible(i === 1); radar.setVisible(i === 2); });
+const pager = createPager($('#left-pager'), (i) => { $('.boat-panel').dataset.page = i; highway.setVisible(i === 1); radar.setVisible(i === 2); });
 // Pagina Vento: solo barca a vela con gli strumenti NMEA 2000 (opzione nelle Impostazioni)
 const showWindPage = () => {
   const on = option('n2k') && boatKind() === 'sail';
@@ -182,12 +198,21 @@ showUp();
 const radarDir = createDirTracker();
 // Carta a tutto schermo e ritorno: la carta prende anche il posto della colonna di sinistra
 // (barra di stato, allarmi e menu restano).
+const ICON_FULL = '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', ICON_BACK = '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>';
+// Telefono: gli strumenti (bussola, strada, radar, vento) a tutto schermo e ritorno.
+$('#panel-full').addEventListener('click', () => {
+  const full = $('.view-nav').classList.toggle('instr-full');
+  $('#panel-full').classList.toggle('on', full);
+  $('#panel-full').setAttribute('aria-label', full ? t('Torna alla carta') : t('Strumenti a tutto schermo'));
+  $('#panel-full-ic').innerHTML = full ? ICON_BACK : ICON_FULL;
+  if (!full) { realMap?.redraw(); chart.redraw?.(); }
+});
 $('#map-full').addEventListener('click', () => {
   const full = !$('.view-nav').classList.contains('map-full');
   $('.view-nav').classList.toggle('map-full', full);
   $('#map-full').classList.toggle('on', full);
   $('#map-full').title = full ? t('Torna alla plancia') : t('Carta a tutto schermo');
-  $('#map-full-ic').innerHTML = full ? '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>' : '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>';
+  $('#map-full-ic').innerHTML = full ? ICON_BACK : ICON_FULL;
   realMap?.redraw(); chart.redraw?.();
 });
 
@@ -210,6 +235,8 @@ function worstCpa() {
   for (const b of loraBoats()) if (b.cpaValid && Number.isFinite(b.cpa) && b.tcpa > 0 && (!best || b.cpa < best.cpa)) best = b;
   return best;
 }
+// Telefono: nel riquadro stretto stanno solo i messaggi mandati e ricevuti
+const PHONE = matchMedia('(max-width: 540px), (min-width: 541px) and (max-width: 1000px) and (max-height: 500px)');
 const bindings = {
   // Senza GPS: velocità e rotta della navigazione stimata, segnate con "≈".
   sog: () => (Number.isFinite(g('nav.sog')) ? fmt.knots(g('nav.sog')) : g('nav.dr')?.active ? `≈${fmt.knots(g('nav.dr').speed)}` : fmt.knots(undefined)),
@@ -221,7 +248,7 @@ const bindings = {
   cpa: () => { const b = worstCpa(); return b ? b.cpa.toFixed(2) : '—'; },
   tcpa: () => { const b = worstCpa(); return b ? `${b.name || b.mmsi} · ${Math.round(b.tcpa / 60)} min` : '—'; },
   loraState: () => { const l = g('node.lora'); return !l ? '—' : l.ok ? 'OK' : t('guasta'); },
-  loraTraffic: () => { const l = g('node.lora'); return l ? (Number.isFinite(l.tx) ? `tx ${l.tx} · rx ${l.rx} · rel ${l.relay ?? 0}` : '') : t('nodo non collegato'); },
+  loraTraffic: () => { const l = g('node.lora'); return l ? (Number.isFinite(l.tx) ? `tx ${l.tx} · rx ${l.rx}${PHONE.matches ? '' : ` · rel ${l.relay ?? 0}`}` : '') : t('nodo non collegato'); },
   nodeBatt: () => { const v = g('node.battery.voltage'); return Number.isFinite(v) ? v.toFixed(2) : '—'; },
   nodeHost: () => window.NavigateNode?.host?.() || '192.168.4.1',
   battV: () => { const v = g('node.battery.voltage'); return Number.isFinite(v) ? `${v.toFixed(2)} V` : '—'; },
@@ -276,6 +303,7 @@ const instEls = [...document.querySelectorAll('#inst-grid .big')];
 function render(msg) {
   instEls.forEach((el, i) => { el.textContent = INSTRUMENTS[i][2](); });
   for (const [el, fn] of bound) if (fn) el.textContent = fn();
+  $('.map-panel').classList.toggle('has-route', !!g('route.nextWp'));
 
 
   const fix = g('sys.gnss.fix');
@@ -439,7 +467,7 @@ setInterval(() => render({ values: {} }), 2000);
 
 // ---------- Giroscopio: solo lettura del montaggio (le modifiche sono nel Setup protetto) ----------
 async function loadImu() {
-  if (coreBase === null) return;
+  if (coreBase === null || window.NAVIGATE_APP) return;   // nell'app il montaggio si verifica sul nodo
   try { imuMount = await (await fetch(`${coreBase}/api/v1/imu`, { cache: 'no-store' })).json(); } catch { /* core non raggiungibile */ }
 }
 // Montaggio cambiato dal Setup: le scritte "da verificare" si aggiornano.
