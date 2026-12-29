@@ -15,6 +15,13 @@
     setHost(h) { try { localStorage.setItem(HOST_KEY, h); } catch { /* ignorato */ } P.NodeLink?.setHost({ host: h }); },
   };
 
+  // Solo Android: permesso della rete locale (Android 17) e stato del collegamento per le Impostazioni.
+  if (P.NodeLink && cap.getPlatform?.() === 'android') {
+    window.NavigateNode.info = () => P.NodeLink.info();
+    window.NavigateNode.allowLan = () => P.NodeLink.allowLan({ force: true });
+    if (!window.NavigateDemo) P.NodeLink.allowLan({}).catch(() => { /* resta il tasto in Impostazioni */ });
+  }
+
   // Un'immagine del nodo (tasselli della SD): torna un indirizzo blob: da mettere in <img>.
   window.NavigateNode.image = async (path) => {
     if (window.NavigateDemo) throw new Error('demo');   // il nodo finto non ha la scheda SD

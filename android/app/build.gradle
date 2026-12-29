@@ -15,7 +15,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         // Play vuole un numero sempre più alto a ogni caricamento: il workflow passa il numero della build.
         versionCode((System.getenv("VERSION_CODE") ?: "1").toInteger())
-        versionName "1.0.6"
+        versionName "1.0.7"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -35,6 +35,10 @@ android {
         }
     }
     buildTypes {
+        // APK di prova: si installa accanto all'app di Google Play, senza toccarne i dati.
+        debug {
+            applicationIdSuffix ".prova"
+        }
         release {
             if (System.getenv("NC_KEYSTORE")) signingConfig signingConfigs.release
             minifyEnabled false
