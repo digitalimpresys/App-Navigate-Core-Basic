@@ -35,6 +35,10 @@ android {
         }
     }
     buildTypes {
+        // APK di prova: si installa accanto all'app di Google Play, senza toccarne i dati.
+        debug {
+            applicationIdSuffix ".prova"
+        }
         release {
             if (System.getenv("NC_KEYSTORE")) signingConfig signingConfigs.release
             minifyEnabled false
