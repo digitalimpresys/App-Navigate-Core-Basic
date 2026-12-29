@@ -10,9 +10,16 @@ import android.net.NetworkRequest;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
 import android.util.Base64;
 
 import java.io.BufferedReader;
@@ -32,8 +39,14 @@ import java.util.concurrent.Executors;
  * La WiFi del nodo non ha internet, quindi Android manderebbe il traffico sui dati mobili: qui si
  * tiene da parte la rete WiFi e le richieste al nodo passano da lei, mentre carte online e meteo
  * continuano a usare la rete normale del telefono.
+ *
+ * Da Android 17 le app fatte per Android 17 (targetSdk 37) raggiungono gli apparecchi della rete
+ * locale solo con il permesso ACCESS_LOCAL_NETWORK ("Dispositivi nelle vicinanze"), da chiedere
+ * all'utente: senza, ogni richiesta al nodo scade, mentre dal browser il nodo si apre.
  */
-@CapacitorPlugin(name = "NodeLink")
+@CapacitorPlugin(name = "NodeLink", permissions = {
+    @Permission(alias = "lan", strings = { "android.permission.ACCESS_LOCAL_NETWORK" })
+})
 public class NodeLinkPlugin extends Plugin {
     static final String DEFAULT_HOST = "192.168.4.1";
 
@@ -42,6 +55,8 @@ public class NodeLinkPlugin extends Plugin {
     private final ExecutorService pool = Executors.newFixedThreadPool(3);
     // Nodo attaccato col cavo USB: se c'e', le richieste passano da li' (CavoLink.java)
     private CavoLink cavo;
+    private volatile String lastError = "";   // ultima richiesta WiFi: vuoto se riuscita
+    private static boolean asked = false;     // il permesso si chiede da soli una volta per apertura dell'app
 
     private final ConnectivityManager.NetworkCallback callback = new ConnectivityManager.NetworkCallback() {
         @Override public void onAvailable(Network network) { wifi = network; }
@@ -81,6 +96,41 @@ public class NodeLinkPlugin extends Plugin {
         r.put("host", host());
         r.put("wifi", wifi != null);
         r.put("cable", cavo != null && cavo.connected());
+        r.put("cableState", cavo != null ? cavo.state() : "none");
+        r.put("cableDetail", cavo != null ? cavo.detail() : "");
+        r.put("lan", lanAllowed());
+        r.put("error", lastError);
+        r.put("android", Build.VERSION.RELEASE);
+        call.resolve(r);
+    }
+
+    private boolean lanAllowed() {
+        return Build.VERSION.SDK_INT < 37 || getPermissionState("lan") == PermissionState.GRANTED;
+    }
+
+    /** Chiede il permesso della rete locale se manca. { force } = chiesto col tasto in Impostazioni:
+     *  se Android non mostra piu' la domanda si aprono le impostazioni dell'app. */
+    @PluginMethod
+    public void allowLan(PluginCall call) {
+        boolean force = Boolean.TRUE.equals(call.getBoolean("force", false));
+        if (lanAllowed() || (asked && !force)) { lanResult(call); return; }
+        asked = true;
+        requestPermissionForAlias("lan", call, "lanCallback");
+    }
+
+    @PermissionCallback
+    private void lanCallback(PluginCall call) {
+        if (!lanAllowed() && Boolean.TRUE.equals(call.getBoolean("force", false))
+            && getPermissionState("lan") == PermissionState.DENIED) {
+            getActivity().startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", getContext().getPackageName(), null)));
+        }
+        lanResult(call);
+    }
+
+    private void lanResult(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("lan", lanAllowed());
         call.resolve(r);
     }
 
@@ -94,6 +144,8 @@ public class NodeLinkPlugin extends Plugin {
     /** { method, path, contentType, body } → { status, contentType, body } */
     @PluginMethod
     public void request(PluginCall call) {
+        String h = call.getString("host", "").trim();
+        String host = h.isEmpty() ? host() : h;
         String method = call.getString("method", "GET");
         String path = call.getString("path", "/");
         String type = call.getString("contentType");
@@ -101,10 +153,10 @@ public class NodeLinkPlugin extends Plugin {
         boolean binary = Boolean.TRUE.equals(call.getBoolean("binary", false));
         pool.execute(() -> {
             // Prima il cavo, se il nodo e' attaccato; se non risponde si prova la WiFi
-            if (cavo != null && cavo.ensureOpen()) {
+            if (cavo != null && cavo.ensureOpen(wifi != null)) {
                 try {
                     CavoLink.Reply c = cavo.request(method, path,
-                        body != null && !"GET".equals(method) ? body.getBytes(StandardCharsets.UTF_8) : null);
+                        body != null && !"GET".equals(method) ? body.getBytes(StandardCharsets.UTF_8) : null, wifi != null);
                     JSObject r = new JSObject();
                     r.put("status", c.status);
                     r.put("contentType", c.contentType);
@@ -119,7 +171,7 @@ public class NodeLinkPlugin extends Plugin {
             }
             HttpURLConnection conn = null;
             try {
-                URL url = new URL("http://" + host() + path);
+                URL url = new URL("http://" + host + path);
                 Network net = wifi;
                 conn = (HttpURLConnection) (net != null ? net.openConnection(url) : url.openConnection());
                 conn.setRequestMethod(method);
@@ -132,6 +184,7 @@ public class NodeLinkPlugin extends Plugin {
                     try (OutputStream os = conn.getOutputStream()) { os.write(body.getBytes(StandardCharsets.UTF_8)); }
                 }
                 int status = conn.getResponseCode();
+                lastError = "";
                 InputStream in = status >= 400 ? conn.getErrorStream() : conn.getInputStream();
                 JSObject r = new JSObject();
                 if (binary) {
@@ -162,6 +215,7 @@ public class NodeLinkPlugin extends Plugin {
                 r.put("body", sb.toString());
                 call.resolve(r);
             } catch (Exception e) {
+                lastError = String.valueOf(e.getMessage());
                 call.reject("Nodo non raggiungibile: " + e.getMessage());
             } finally {
                 if (conn != null) conn.disconnect();

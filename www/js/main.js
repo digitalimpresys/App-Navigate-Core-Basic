@@ -488,6 +488,33 @@ setInterval(loadImu, 60000);
   }
 }
 
+// ---------- Collegamento al nodo (Impostazioni, solo Android): cosa vede l'app su WiFi e cavo ----------
+{
+  const row = $('#link-row'), node = window.NavigateNode;
+  if (row && node?.info && !node.demo) {
+    row.hidden = false;
+    const CABLE = {
+      none: 'Cavo USB: nessun nodo collegato', unknown: 'Cavo USB: apparecchio non riconosciuto',
+      permission: "Cavo USB: manca il permesso, stacca e riattacca il cavo e scegli l'app", open: 'Cavo USB: collegato, in attesa del nodo',
+      ok: 'Cavo USB: collegato, il nodo risponde', silent: 'Cavo USB: collegato, ma il nodo non risponde', error: 'Cavo USB: apertura non riuscita',
+    };
+    const put = (sel, s) => { const e = $(sel); if (e.dataset.s !== s) { e.dataset.s = s; e.textContent = s; } };
+    const update = async () => {
+      if (!row.offsetParent) return;
+      let i;
+      try { i = await node.info(); } catch { return; }
+      $('#link-allow').hidden = i.lan;
+      put('#link-wifi', !i.lan ? 'WiFi: Android blocca la rete locale, serve il permesso Dispositivi nelle vicinanze'
+        : !i.wifi ? 'WiFi: telefono non collegato a una rete WiFi'
+        : i.error ? 'WiFi: collegata, ma il nodo non risponde' : 'WiFi: collegata');
+      put('#link-cable', CABLE[i.cableState] || CABLE.none);
+      $('#link-more').textContent = [`Android ${i.android}`, i.error, i.cableDetail].filter(Boolean).join(' · ');
+    };
+    setInterval(update, 2000);
+    $('#link-allow').addEventListener('click', async () => { try { await node.allowLan(); } catch { /* resta il tasto */ } update(); });
+  }
+}
+
 // ---------- Modalità dimostrativa (Impostazioni, solo app): il nodo finto di demo-node.js ----------
 // Accesa: carta online (il nodo finto non ha la SD) e tutti gli opzionali visibili; spenta:
 // tornano le scelte di prima. La pagina si ricarica, così nessun dato inventato resta.

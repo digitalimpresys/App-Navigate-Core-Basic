@@ -15,10 +15,13 @@ import com.hoho.android.usbserial.driver.ProbeTable;
 import com.hoho.android.usbserial.driver.UsbSerialDriver;
 import com.hoho.android.usbserial.driver.UsbSerialPort;
 import com.hoho.android.usbserial.driver.UsbSerialProber;
+import com.hoho.android.usbserial.util.SerialInputOutputManager;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Collegamento al nodo col cavo USB (Heltec V3 e V2 con il chip CP2102, T-Deck e Heltec V4 con l'USB
@@ -33,7 +36,8 @@ class CavoLink {
     static final String ACTION_PERMISSION = "it.tecnoproget.navigatecorebasic.USB_PERMISSION";
     private static final String TAG = "CavoLink";
     private static final int BAUD = 115200;     // la seriale della Heltec (per il T-Deck non conta)
-    private static final long IDLE_TIMEOUT_MS = 4000;   // senza byte dal nodo per tanto, la richiesta e' persa
+    private static final long IDLE_TIMEOUT_MS = 2500;   // senza byte dal nodo per tanto, la richiesta e' persa
+    private static final long REST_MS = 10000;   // cavo muto: per un po' si usa la WiFi, se c'e'
 
     static class Reply {
         int status;
@@ -43,12 +47,20 @@ class CavoLink {
 
     private final Context ctx;
     private final UsbManager usb;
-    private UsbSerialPort port;
+    private volatile UsbSerialPort port;
     private UsbDeviceConnection conn;
     private int nextId = 1;
     private long lastProbe = 0;
     private int askedDevice = -1;
-    private final byte[] rx = new byte[16384];
+    // I byte del nodo arrivano da un filo che legge di continuo. Prima si leggeva con un tempo massimo
+    // breve (200 ms): la libreria avverte che cosi' Android perde i byte arrivati a meta' lettura, e a
+    // 115200 baud una risposta di /api/state dura piu' di 200 ms.
+    private final LinkedBlockingQueue<byte[]> rx = new LinkedBlockingQueue<>();
+    private SerialInputOutputManager reader;
+    private volatile boolean broken = false;    // cavo staccato: se ne accorge il filo che legge
+    private long restUntil = 0;
+    private volatile String state = "none";     // per Impostazioni: none, unknown, permission, open, ok, silent, error
+    private volatile String detail = "";
     private final ByteArrayOutputStream pending = new ByteArrayOutputStream();
 
     CavoLink(Context ctx) {
@@ -63,19 +75,35 @@ class CavoLink {
         return new UsbSerialProber(t);
     }
 
-    synchronized boolean connected() { return port != null; }
+    // Senza attendere la richiesta in corso (qui non si usa il blocco)
+    boolean connected() { return port != null && !broken; }
+    String state() { return state; }
+    String detail() { return detail; }
 
-    /** Apre il cavo se c'e' un nodo attaccato. Leggero: si puo' chiamare a ogni richiesta. */
-    synchronized boolean ensureOpen() {
-        if (port != null) return true;
+    /** Apre il cavo se c'e' un nodo attaccato. Leggero: si puo' chiamare a ogni richiesta.
+     *  `wifi`: c'e' anche la WiFi, quindi un cavo che non risponde si lascia riposare. */
+    synchronized boolean ensureOpen(boolean wifi) {
+        if (port != null && broken) { close(); state = "none"; }
         long now = System.currentTimeMillis();
+        if (port != null) return !(wifi && now < restUntil);
         if (now - lastProbe < 2000) return false;
         lastProbe = now;
         List<UsbSerialDriver> drivers = prober().findAllDrivers(usb);
-        if (drivers.isEmpty()) { askedDevice = -1; return false; }
+        if (drivers.isEmpty()) {
+            askedDevice = -1;
+            state = "none";
+            detail = "";
+            for (UsbDevice u : usb.getDeviceList().values()) {   // attaccato qualcosa che non e' un nodo
+                state = "unknown";
+                detail = String.format("%04X:%04X", u.getVendorId(), u.getProductId());
+            }
+            return false;
+        }
         UsbSerialDriver d = drivers.get(0);
         UsbDevice dev = d.getDevice();
+        detail = String.format("%04X:%04X", dev.getVendorId(), dev.getProductId());
         if (!usb.hasPermission(dev)) {
+            state = "permission";
             // Il permesso si chiede una volta per ogni attacco del cavo
             if (askedDevice != dev.getDeviceId()) {
                 askedDevice = dev.getDeviceId();
@@ -87,25 +115,38 @@ class CavoLink {
         }
         try {
             conn = usb.openDevice(dev);
-            if (conn == null) return false;
+            if (conn == null) { state = "error"; return false; }
             UsbSerialPort p = d.getPorts().get(0);
             p.open(conn);
             p.setParameters(BAUD, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE);
             // DTR e RTS spenti: sulla Heltec sono collegati al reset dell'ESP32, sul T-Deck certe
             // combinazioni lo mettono in modalita' programmazione
             try { p.setDTR(false); p.setRTS(false); } catch (Exception ignored) { }
-            port = p;
+            broken = false;
+            restUntil = 0;
+            rx.clear();
             pending.reset();
+            SerialInputOutputManager m = new SerialInputOutputManager(p, new SerialInputOutputManager.Listener() {
+                @Override public void onNewData(byte[] data) { if (port == p) rx.add(data); }
+                @Override public void onRunError(Exception e) { if (port == p) broken = true; }
+            });
+            port = p;
+            reader = m;
+            m.start();
+            state = "open";
             Log.i(TAG, "nodo collegato col cavo: " + d.getClass().getSimpleName());
             return true;
         } catch (Exception e) {
             Log.w(TAG, "cavo: apertura non riuscita", e);
             close();
+            state = "error";
+            detail = String.valueOf(e.getMessage());
             return false;
         }
     }
 
     synchronized void close() {
+        if (reader != null) { reader.setListener(null); reader.stop(); reader = null; }
         try { if (port != null) port.close(); } catch (Exception ignored) { }
         try { if (conn != null) conn.close(); } catch (Exception ignored) { }
         port = null;
@@ -113,23 +154,33 @@ class CavoLink {
     }
 
     /** Una richiesta al nodo dal cavo. Eccezione se il cavo non risponde (allora si prova la WiFi). */
-    synchronized Reply request(String method, String path, byte[] body) throws Exception {
+    synchronized Reply request(String method, String path, byte[] body, boolean wifi) throws Exception {
         if (port == null) throw new IllegalStateException("cavo non collegato");
+        // Le richieste in coda dietro a una andata persa non aspettano tutte: vanno sulla WiFi
+        if (wifi && System.currentTimeMillis() < restUntil) throw new IllegalStateException("cavo a riposo");
         int id = nextId++;
         byte[] b = body != null ? body : new byte[0];
         byte[] head = ("\u0001NAQ " + id + " " + method + " " + path.replace(" ", "%20") + " " + b.length + "\n")
             .getBytes(StandardCharsets.UTF_8);
         try {
             // Scarta quello che e' rimasto dalle richieste precedenti (scritte di controllo)
-            while (port.read(rx, 1) > 0) { }
+            rx.clear();
             pending.reset();
             byte[] all = new byte[head.length + b.length];
             System.arraycopy(head, 0, all, 0, head.length);
             System.arraycopy(b, 0, all, head.length, b.length);
             port.write(all, 2000);
-            return readReply(id);
+            Reply r = readReply(id);
+            restUntil = 0;
+            state = "ok";
+            return r;
+        } catch (java.util.concurrent.TimeoutException e) {
+            restUntil = System.currentTimeMillis() + REST_MS;
+            state = "silent";
+            throw e;
         } catch (java.io.IOException e) {
             close();   // cavo staccato
+            state = "none";
             throw e;
         }
     }
@@ -181,10 +232,14 @@ class CavoLink {
         if (System.currentTimeMillis() - last > IDLE_TIMEOUT_MS) throw new java.util.concurrent.TimeoutException("il nodo non risponde dal cavo");
     }
 
-    private boolean readMore() throws java.io.IOException {
-        int n = port.read(rx, 200);
-        if (n > 0) { pending.write(rx, 0, n); return true; }
-        return false;
+    private boolean readMore() throws Exception {
+        byte[] d = rx.poll(200, TimeUnit.MILLISECONDS);
+        if (d == null) {
+            if (broken) throw new java.io.IOException("cavo staccato");
+            return false;
+        }
+        do { pending.write(d, 0, d.length); } while ((d = rx.poll()) != null);
+        return true;
     }
 
     private void keep(byte[] buf, int from) {
