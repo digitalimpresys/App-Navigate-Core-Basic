@@ -183,8 +183,19 @@ export function targetCard(t, own) {
   const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const html = `${t.alarm ? '<p class="tc-alarm"><b>RISCHIO COLLISIONE</b></p>' : ''}${t.sim ? '<p class="muted-s">bersaglio simulato</p>' : ''}
     <table class="tc-table">${rows.map(([k, v]) => `<tr><td>${k}</td><td><b>${esc(v)}</b></td></tr>`).join('')}</table>`;
-  noticeActions(t.name || (t.src === 'ais' ? `MMSI ${t.mmsi}` : 'Barca'), html, IN_APP ? [] : [['look', '📷 Guarda']])
-    .then((v) => { if (v === 'look') lookAt(t); });
+  noticeActions(t.name || (t.src === 'ais' ? `MMSI ${t.mmsi}` : 'Barca'), html, [...(canChat(t) ? [['chat', '💬 Chat']] : []), ...(IN_APP ? [] : [['look', '📷 Guarda']])])
+    .then((v) => {
+      if (v === 'look') lookAt(t);
+      // la pagina (main.js) apre la conversazione con questa barca
+      if (v === 'chat') document.dispatchEvent(new CustomEvent('nc-chat', { detail: loraId(t) }));
+    });
+}
+/** Id LoRa della barca, come lo usa la chat (8 cifre esadecimali). */
+const loraId = (t) => (t.mmsi >>> 0).toString(16).toUpperCase().padStart(8, '0');
+/** Si scrive solo alle barche LoRa (le navi AIS non hanno la chat) e non a quelle bloccate. */
+function canChat(t) {
+  if (t.src !== 'lora') return false;
+  try { return !JSON.parse(localStorage.getItem('nc.blocked') || '[]').includes(loraId(t)); } catch { return true; }
 }
 
 /** "Guarda": una telecamera col brandeggio si gira verso la nave e la segue (in dimostrazione la
@@ -479,7 +490,7 @@ export function createMap(container, opts = {}) {
       }
       c.fillStyle = color; c.fill(); c.lineWidth = 2; c.strokeStyle = '#111'; c.stroke();
       c.restore();
-      names.push({ s: t.name || (t.src === 'ais' ? `MMSI ${t.mmsi}` : '?'), x: x + 12, y: y - 8, color, alarm: t.alarm });
+      names.push({ t, s: t.name || (t.src === 'ais' ? `MMSI ${t.mmsi}` : '?'), x: x + 12, y: y - 8, color, alarm: t.alarm });
     }
     names.sort((a, b) => (b.alarm ? 1 : 0) - (a.alarm ? 1 : 0));
     c.font = '600 13px system-ui, sans-serif';
@@ -488,6 +499,7 @@ export function createMap(container, opts = {}) {
       for (let k = 0; k < 8 && names.slice(0, i).some((o) => Math.abs(o.y - n.y) < 15 && n.x < o.x + o.w && o.x < n.x + n.w); k++) n.y += 16;
     });
     for (const n of names) label(n.s, n.x, n.y, n.color);
+    nameHits = names;
 
     // La nostra barca: prua se c'è, altrimenti COG in movimento, altrimenti un cerchio.
     const o = data.own;
@@ -619,6 +631,7 @@ export function createMap(container, opts = {}) {
 
   // ---- Tocco: trascina, pizzica, rotella, tocco su waypoint, pressione lunga ----
   const pts = new Map();
+  let nameHits = [];   // nomi delle barche disegnati sulla carta, per il tocco
   let pinch = null, moved = false, press = null;
   // Waypoint spostabile sotto il dito (entro 24 px): mai i punti MOB.
   const wpAt = (x, y, movable) => {
@@ -740,6 +753,11 @@ export function createMap(container, opts = {}) {
           const [x, y] = proj(t.lat, t.lon);
           const d = Math.hypot(x - e.offsetX, y - e.offsetY);
           if (d < td) { td = d; tgt = t; }
+        }
+        // anche il nome si tocca (con due barche vicine il simbolo da solo non basta a scegliere)
+        if (td > 10) {
+          const n = nameHits.find((o) => e.offsetX >= o.x - 4 && e.offsetX <= o.x + o.w + 4 && e.offsetY >= o.y - 16 && e.offsetY <= o.y + 6);
+          if (n) tgt = data.targets.find((t) => t.src === n.t.src && t.mmsi === n.t.mmsi) || n.t;
         }
       }
       if (tgt) { (opts.onTapTarget || targetCard)(tgt, data.own); return; }
