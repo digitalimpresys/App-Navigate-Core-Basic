@@ -512,9 +512,13 @@ export function createRadar(el) {
     }
     // scritte: dentro lo schermo e senza sovrapporsi (prima quelle in allarme, poi le più vicine)
     labels.sort((a, b) => (b.th.alarm ? 1 : 0) - (a.th.alarm ? 1 : 0) || a.r.dist - b.r.dist);
+    // Radar piccolo (telefono, riquadro non ingrandito): la scritta solo a chi e' in allarme o si
+    // avvicina e alla barca piu' vicina; le altre restano come freccia, toccabile.
+    const small = w < 410 && R < 100;
     const boxes = [];
     hits = [];
     for (const { t, r, th, x, y } of labels) {
+      if (small && boxes.length && !th.alarm && !th.tag) { hits.push({ t, x, y, lx: x, ly: y, lw: 0 }); continue; }
       const l1 = `${tname(t)}${t.sim ? ' (sim)' : ''}`, l2 = `${fmtNm(r.dist)}${th.tag ? ' · ' + th.tag : ''}`;
       c.font = '12px system-ui'; const tw = Math.max(c.measureText(l1).width, c.measureText(l2).width + 2);
       const lx = x + 10 + tw <= w - 4 ? x + 10 : Math.max(4, x - 10 - tw);

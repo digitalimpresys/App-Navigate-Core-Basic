@@ -547,28 +547,42 @@ export function createMap(container, opts = {}) {
     // si citano solo i livelli che a questo zoom si vedono davvero
     const shown = LAYERS.filter((l) => isOn(l.id) && view.z >= l.minZ);
     const credits = [src === 'online' ? '© OpenStreetMap' : src === 'vector' ? '© OpenStreetMap · Protomaps' : '', ...new Set(shown.map((l) => l.credit))].filter(Boolean);
-    if (credits.length) label(`${credits.join(' · ')}${shown.length ? ` · ${tr('non cartografia ufficiale')}` : ''}`, 10, h - 10, '#fff');
+    if (credits.length) {
+      const own = shown.length ? tr('non cartografia ufficiale') : '', line = [credits.join(' · '), own].filter(Boolean).join(' · ');
+      c.font = '600 13px system-ui, sans-serif';
+      // Schermo stretto: su due righe, invece di uscire a destra
+      if (own && c.measureText(line).width > w - 16) { label(own, 10, h - 28, '#fff'); label(credits.join(' · '), 10, h - 10, '#fff'); }
+      else label(line, 10, h - 10, '#fff');
+    }
     if (overlay) {
       c.save();
       try { overlay(c, { w, h, px: proj, ll: unproj }); } catch (err) { console.warn('overlay', err); }
       c.restore();
     }
+    // Avviso sopra la carta: su uno schermo stretto va a capo, non esce dai lati.
+    const notice = (msg, bg) => {
+      c.font = '600 14px system-ui, sans-serif';
+      const lines = [''];
+      for (const word of msg.split(' ')) {
+        const s = lines[lines.length - 1], next = s ? `${s} ${word}` : word;
+        if (s && c.measureText(next).width > w - 36) lines.push(word); else lines[lines.length - 1] = next;
+      }
+      const tw = Math.max(...lines.map((s) => c.measureText(s).width)), bh = 12 + lines.length * 18, y0 = h - 36 - bh;
+      c.fillStyle = bg; c.fillRect(w / 2 - tw / 2 - 14, y0, tw + 28, bh);
+      c.fillStyle = '#fff'; c.textAlign = 'center';
+      lines.forEach((s, i) => c.fillText(s, w / 2, y0 + 20 + i * 18));
+      c.textAlign = 'start';
+    };
     // Dove i tasselli non arrivano lo sfondo è grigio: va detto, non deve sembrare mare.
     if (missing || src === 'none') {
       const msg = tr(src === 'none' ? 'Nessuna mappa di sfondo: il grigio non indica né terra né mare'
         : src === 'online' ? 'Mappa non disponibile (manca internet?): le zone grigie non sono mare'
         : src === 'vector' ? 'Fuori dalla mappa vettoriale scaricata: le zone grigie non sono mare'
         : 'Mappa offline mancante qui: le zone grigie non sono mare');
-      c.font = '600 14px system-ui, sans-serif';
-      const tw = c.measureText(msg).width, y0 = h - 66;
-      c.fillStyle = 'rgba(120,60,0,0.9)'; c.fillRect(w / 2 - tw / 2 - 14, y0, tw + 28, 30);
-      c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText(msg, w / 2, y0 + 20); c.textAlign = 'start';
+      notice(msg, 'rgba(120,60,0,0.9)');
     } else if (waiting) {
       const msg = tr('Carta in caricamento: le zone grigie non sono mare');
-      c.font = '600 14px system-ui, sans-serif';
-      const tw = c.measureText(msg).width, y0 = h - 66;
-      c.fillStyle = 'rgba(40,60,90,0.9)'; c.fillRect(w / 2 - tw / 2 - 14, y0, tw + 28, 30);
-      c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText(msg, w / 2, y0 + 20); c.textAlign = 'start';
+      notice(msg, 'rgba(40,60,90,0.9)');
     }
     if (simulated) {
       const t = tr(simulated === 'unknown' ? 'DATI NON VERIFICATI (simulatore?)' : 'DATI SIMULATI');
