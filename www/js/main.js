@@ -151,7 +151,7 @@ const heel = createHeel($('#heel'));
 const highway = createHighway($('#lp-highway'));
 const radar = createRadar($('#lp-radar'));
 const wind = createWind($('#lp-wind'));
-const pager = createPager($('#left-pager'), (i) => { highway.setVisible(i === 1); radar.setVisible(i === 2); });
+const pager = createPager($('#left-pager'), (i) => { $('.boat-panel').dataset.page = i; highway.setVisible(i === 1); radar.setVisible(i === 2); });
 // Pagina Vento: solo barca a vela con gli strumenti NMEA 2000 (opzione nelle Impostazioni)
 const showWindPage = () => {
   const on = option('n2k') && boatKind() === 'sail';
@@ -235,6 +235,8 @@ function worstCpa() {
   for (const b of loraBoats()) if (b.cpaValid && Number.isFinite(b.cpa) && b.tcpa > 0 && (!best || b.cpa < best.cpa)) best = b;
   return best;
 }
+// Telefono: nel riquadro stretto stanno solo i messaggi mandati e ricevuti
+const PHONE = matchMedia('(max-width: 540px), (min-width: 541px) and (max-width: 1000px) and (max-height: 500px)');
 const bindings = {
   // Senza GPS: velocità e rotta della navigazione stimata, segnate con "≈".
   sog: () => (Number.isFinite(g('nav.sog')) ? fmt.knots(g('nav.sog')) : g('nav.dr')?.active ? `≈${fmt.knots(g('nav.dr').speed)}` : fmt.knots(undefined)),
@@ -246,7 +248,7 @@ const bindings = {
   cpa: () => { const b = worstCpa(); return b ? b.cpa.toFixed(2) : '—'; },
   tcpa: () => { const b = worstCpa(); return b ? `${b.name || b.mmsi} · ${Math.round(b.tcpa / 60)} min` : '—'; },
   loraState: () => { const l = g('node.lora'); return !l ? '—' : l.ok ? 'OK' : t('guasta'); },
-  loraTraffic: () => { const l = g('node.lora'); return l ? (Number.isFinite(l.tx) ? `tx ${l.tx} · rx ${l.rx} · rel ${l.relay ?? 0}` : '') : t('nodo non collegato'); },
+  loraTraffic: () => { const l = g('node.lora'); return l ? (Number.isFinite(l.tx) ? `tx ${l.tx} · rx ${l.rx}${PHONE.matches ? '' : ` · rel ${l.relay ?? 0}`}` : '') : t('nodo non collegato'); },
   nodeBatt: () => { const v = g('node.battery.voltage'); return Number.isFinite(v) ? v.toFixed(2) : '—'; },
   nodeHost: () => window.NavigateNode?.host?.() || '192.168.4.1',
   battV: () => { const v = g('node.battery.voltage'); return Number.isFinite(v) ? `${v.toFixed(2)} V` : '—'; },
@@ -465,7 +467,7 @@ setInterval(() => render({ values: {} }), 2000);
 
 // ---------- Giroscopio: solo lettura del montaggio (le modifiche sono nel Setup protetto) ----------
 async function loadImu() {
-  if (coreBase === null) return;
+  if (coreBase === null || window.NAVIGATE_APP) return;   // nell'app il montaggio si verifica sul nodo
   try { imuMount = await (await fetch(`${coreBase}/api/v1/imu`, { cache: 'no-store' })).json(); } catch { /* core non raggiungibile */ }
 }
 // Montaggio cambiato dal Setup: le scritte "da verificare" si aggiornano.

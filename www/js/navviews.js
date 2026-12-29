@@ -140,6 +140,9 @@ export function createHeel(el) {
     shown += (target - shown) * 0.15;
     if (Math.abs(target - shown) < 0.05) shown = target;
     const a = Math.max(-45, Math.min(45, shown));
+    // molto sbandata lo scafo scende: le scritte gli lasciano posto
+    const low = Math.max(0, Math.abs(a) - 20) * 0.32;
+    val.setAttribute('y', (88 + low).toFixed(1)); noteEl.setAttribute('y', (104 + low).toFixed(1));
     // + = sbandata a dritta: vista da poppa la barca ruota in senso orario
     boatG.setAttribute('transform', `rotate(${a.toFixed(2)} 0 ${PY})`);
     running = shown !== target && !document.hidden;
@@ -316,9 +319,26 @@ export function createHighway(el) {
       }
       list.push({ t, r, th, x, y, s: sz });
     }
+    // Posto delle scritte: prima quelle in allarme, poi le più vicine; chi non ci sta si sposta
+    // sotto, sopra o di lato, con una lineetta fino alla sua barca.
+    const boxes = [];
+    for (const e of [...list].sort((a, b) => (b.th.alarm ? 1 : 0) - (a.th.alarm ? 1 : 0) || a.r.dist - b.r.dist)) {
+      e.l1 = `${tname(e.t)}${e.t.sim ? ' (sim)' : ''}`; e.l2 = `${fmtNm(e.r.dist)}${e.th.tag ? ' · ' + e.th.tag : ''}`;
+      e.size = Math.round(Math.max(11, Math.min(15, e.s * 0.3)));
+      c.font = `${e.size}px system-ui`; const w1 = c.measureText(e.l1).width;
+      c.font = '11px system-ui'; const bw = Math.max(w1, c.measureText(e.l2).width) + 10, bh = e.size + 19;
+      const x0 = Math.max(bw / 2 + 2, Math.min(w - bw / 2 - 2, e.x)), y0 = Math.max(hz + 14, e.y - e.s * 1.05 - 8);
+      const free = (x, y) => x - bw / 2 >= 0 && x + bw / 2 <= w && y - e.size - 2 >= 0 && y + 17 <= h
+        && !boxes.some((b) => Math.abs(b.x - x) < (b.w + bw) / 2 + 3 && y - e.size < b.y + b.h && b.y < y - e.size + bh + 3);
+      const tries = [[0, 0]];
+      for (let i = 1; i < 6; i++) tries.push([0, i * 17], [0, -i * 17], [-i * 34, 0], [i * 34, 0], [-i * 34, 17 * i], [i * 34, 17 * i]);
+      const [dx, dy] = tries.find(([dx, dy]) => free(x0 + dx, y0 + dy)) || [0, 0];
+      e.lx = x0 + dx; e.ly = y0 + dy; e.moved = !!(dx || dy);
+      boxes.push({ x: e.lx, y: e.ly - e.size, w: bw, h: bh });
+    }
     // dal più lontano al più vicino
     list.sort((a, b) => b.r.fwd - a.r.fwd);
-    for (const { t, th, r, x, y, s } of list) {
+    for (const { t, th, x, y, s } of list) {
       // ombra sull'acqua
       c.fillStyle = 'rgba(0,0,0,.35)';
       c.beginPath(); c.ellipse(x, y + s * 0.05, s * 0.6, s * 0.2, 0, 0, Math.PI * 2); c.fill();
@@ -326,8 +346,6 @@ export function createHighway(el) {
       // lunga, di prua o di poppa stretta, con la prua dal lato dove va rispetto a noi
       const rel = (t.cog ?? 0) - hdg;
       ghost2d(c, x, y, s, still(t) ? Math.PI / 2 : rel, th.col, t.sim ? 0.35 : 0.55);
-      const ly = Math.max(hz + 14, y - s * 1.05 - 8);
-      labelBox(c, x, ly, `${tname(t)}${t.sim ? ' (sim)' : ''}`, `${fmtNm(r.dist)}${th.tag ? ' · ' + th.tag : ''}`, th.kind, 'center', Math.round(Math.max(11, Math.min(15, s * 0.3))));
     }
     // barche fuori dai lati: freccia sul bordo con nome e distanza, senza sovrapporle
     // (prima quelle in allarme, poi le più vicine; le altre scendono di una riga)
@@ -336,15 +354,25 @@ export function createHighway(el) {
     for (const e of edges) {
       const used = taken[e.left];
       let y = e.y;
-      for (let i = 0; i < 40 && used.some((u) => Math.abs(u - y) < 30); i++) y = e.y + (i % 2 ? -1 : 1) * 30 * Math.ceil((i + 1) / 2);
+      const nm = tname(e.t);
+      e.l1 = `${w < 410 && nm.length > 12 ? `${nm.slice(0, 11)}…` : nm}${e.t.sim ? ' (sim)' : ''}`; e.l2 = `${fmtNm(e.r.dist)}${e.th.tag ? ' · ' + e.th.tag : ''}`;
+      c.font = '12px system-ui'; const ew = Math.max(c.measureText(e.l1).width, c.measureText(e.l2).width) + 32;
+      // neanche sopra le scritte delle barche davanti
+      const over = (v) => boxes.some((b) => (e.left ? b.x - b.w / 2 < ew : b.x + b.w / 2 > w - ew) && v - 15 < b.y + b.h && b.y < v + 17);
+      for (let i = 0; i < 40 && (used.some((u) => Math.abs(u - y) < 30) || over(y) || y < hz + 14 || y > h - 18); i++) y = e.y + (i % 2 ? -1 : 1) * 15 * Math.ceil((i + 1) / 2);
       e.y = Math.min(h - 18, Math.max(hz + 14, y));
       used.push(e.y);
     }
-    for (const { t, r, th, left, y } of [...edges].reverse()) {
+    for (const { l1, l2, th, left, y } of [...edges].reverse()) {
       const ex = left ? 6 : w - 6, dir = left ? 1 : -1;
       c.fillStyle = th.col;
       c.beginPath(); c.moveTo(ex, y); c.lineTo(ex + dir * 14, y - 9); c.lineTo(ex + dir * 14, y + 9); c.closePath(); c.fill();
-      labelBox(c, ex + dir * 18, y - 1, `${tname(t)}${t.sim ? ' (sim)' : ''}`, `${fmtNm(r.dist)}${th.tag ? ' · ' + th.tag : ''}`, th.kind, left ? 'left' : 'right');
+      labelBox(c, ex + dir * 18, y - 1, l1, l2, th.kind, left ? 'left' : 'right');
+    }
+    // le scritte dopo le barche e le frecce ai lati; quella in allarme sopra le altre
+    for (const e of [...list].sort((a, b) => (a.th.alarm ? 1 : 0) - (b.th.alarm ? 1 : 0))) {
+      if (e.moved) { c.strokeStyle = e.th.col; c.lineWidth = 1; c.beginPath(); c.moveTo(e.lx, e.ly + 4); c.lineTo(e.x, e.y - e.s * 0.5); c.stroke(); }
+      labelBox(c, e.lx, e.ly, e.l1, e.l2, e.th.kind, 'center', e.size);
     }
     if (!use3d) drawOwn2d();
     drawWp();
@@ -519,7 +547,7 @@ export function createRadar(el) {
     hits = [];
     for (const { t, r, th, x, y } of labels) {
       if (small && boxes.length && !th.alarm && !th.tag) { hits.push({ t, x, y, lx: x, ly: y, lw: 0 }); continue; }
-      const l1 = `${tname(t)}${t.sim ? ' (sim)' : ''}`, l2 = `${fmtNm(r.dist)}${th.tag ? ' · ' + th.tag : ''}`;
+      const nm = tname(t), l1 = `${w < 410 && nm.length > 12 ? `${nm.slice(0, 11)}…` : nm}${t.sim ? ' (sim)' : ''}`, l2 = `${fmtNm(r.dist)}${th.tag ? ' · ' + th.tag : ''}`;
       c.font = '12px system-ui'; const tw = Math.max(c.measureText(l1).width, c.measureText(l2).width + 2);
       const lx = x + 10 + tw <= w - 4 ? x + 10 : Math.max(4, x - 10 - tw);
       let ly = Math.max(12, Math.min(h - 16, y - 2));

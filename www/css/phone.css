@@ -16,7 +16,7 @@
   /* Il menu e' sempre in vista: niente linguetta */
   .dock-handle { display: none; }
   .app > .dock, .app > .dock.open {
-    position: static; transform: none; opacity: 1; pointer-events: auto; transition: none;
+    position: static; z-index: auto; transform: none; opacity: 1; pointer-events: auto; transition: none;
     max-width: none; min-width: 0; margin: 0; border-radius: 0; box-shadow: none; gap: 0;
     background: var(--panel); -webkit-backdrop-filter: none; backdrop-filter: none;
   }
@@ -33,16 +33,40 @@
   .alarm-one .alarm-btns .set-btn { flex: 1 1 auto; min-height: 40px; padding: 0 10px; font-size: 14px; }
 
   /* Navigazione: strumenti compatti */
-  .boat-panel { padding: 4px 0 0; grid-template-columns: minmax(0, 1fr); }
-  .hero { align-items: center; padding: 0 4px; }
+  /* I quadranti sono tondi: velocita', prua e sbandamento stanno negli angoli vuoti, cosi' bussola,
+     radar e vento prendono tutta l'altezza. La Strada e' un rettangolo: resta sotto. */
+  .boat-panel { position: relative; padding: 4px 0 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .hero, .left-pager { grid-area: 1 / 1; }
+  .hero { position: relative; z-index: 2; pointer-events: none; align-items: flex-start; padding: 0 4px; }
+  .heel { position: absolute; left: -10px; bottom: 40px; }
+  [data-page="2"] .heel { bottom: 52px; }
+  [data-page="3"] .heel { bottom: 80px; }
+  [data-page="1"] .heel { left: calc(50% - 60px); top: 0; bottom: auto; }
+  .left-pager #lp-highway { padding-top: 60px; }
   .hero-value { font-size: 44px; }
   .hero-unit { font-size: 12px; margin-top: 3px; white-space: nowrap; }
   .hero-side { gap: 0; padding: 0; }
-  .kv .v { font-size: 21px; }
-  .kv .k { font-size: 11px; }
-  .heel-svg { height: 62px; max-width: 150px; }
+  .kv { gap: 6px; }
+  .kv .v { font-size: 20px; min-width: 0; }
+  .kv .k { font-size: 10px; letter-spacing: .04em; }
+  .heel-svg { width: 104px; height: 60px; max-width: none; }
   .left-pager .lp-view { height: auto; min-height: 0; }
-  .left-pager .boat-stage svg.scene, .left-pager .boat-stage.low svg.scene { height: min(104cqh, 84cqw); align-self: end; margin-bottom: -4cqh; }
+  #boat-stage svg.scene, #boat-stage.low svg.scene { height: min(116cqh, 90cqw); align-self: end; margin: 0 0 -7cqh; }
+  /* Radar: il cerchio usa tutto il riquadro, le scritte negli angoli */
+  .lp-range { top: auto; bottom: 18px; right: 2px; padding: 5px 7px; font-size: 11px; }
+  #rd-note > div:first-child:not(.lp-alarm) { position: absolute; right: 2px; bottom: 50px; width: 74px; white-space: normal; text-align: right; font-size: 10px; line-height: 1.2; }
+  /* Vento */
+  .wv { padding: 0; gap: 4px; }
+  .wv-row { gap: 5px; }
+  .wv-row > div { padding: 3px 6px; border-radius: 10px; }
+  .wv-row span { font-size: 10px; letter-spacing: -.01em; }
+  .wv-row b { font-size: 14px; }
+  .wv-read { top: 74%; padding: 2px 8px 3px; min-width: 0; }
+  .wv-mode { font-size: 9px; }
+  .wv-speed { font-size: clamp(18px, 12cqmin, 34px); }
+  .wv-speed small { font-size: 11px; }
+  .wv-angle { font-size: 11px; line-height: 1.2; }
+  .view-nav:not(.instr-full) .wv > .lp-note { display: none; }
   .lp-note { padding: 0; }
   .lp-note .lp-warn { font-size: min(10.5px, 2.6vw); letter-spacing: -.01em; }
   .lp-dots { align-items: center; gap: 2px; padding: 2px 0 0; }
@@ -58,7 +82,7 @@
   .tiles-compact .t-value small { font-size: 10px; margin-left: 2px; }
   .tiles-compact .t-sub { grid-column: 1 / -1; font-size: 11px; line-height: 1.25; white-space: normal; text-overflow: clip; }
   .view-nav.instr-full .map-panel { display: none; }
-  .view-nav.instr-full .boat-stage svg.scene { align-self: center; margin-bottom: 0; height: min(88cqh, 84cqw); }
+  .view-nav.instr-full #boat-stage svg.scene { align-self: center; margin: 0; height: min(100cqh, 96cqw); }
   .view-nav.instr-full .lp-note > div { white-space: normal; }
 
   /* Carta: pulsanti piu' piccoli; + e - solo a tutto schermo (altrimenti si allarga con due dita) */
@@ -79,6 +103,15 @@
   .wp-grid .k { font-size: 9px; }
   .wp-grid .v { font-size: 13px; white-space: nowrap; }
   .wp-grid > div:nth-child(4) { display: none; }
+
+  /* Finestra Allarmi: i pulsanti vanno a capo, due per riga */
+  .alarm-panel { padding: 60px 10px 10px; }
+  .ap-sheet { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  .ap-list { grid-template-columns: minmax(0, 1fr); }
+  .ap-list .alarm { padding: 10px; }
+  .ap-list .alarm-text { min-width: 0; flex: 1 1 100%; }
+  .ap-list .alarm-btns { flex: 1 1 100%; flex-wrap: wrap; }
+  .ap-list .alarm-btns .set-btn { flex: 1 1 40%; padding: 4px 8px; }
 
   /* Chat */
   .bt-side, .bt-chat { border-radius: 18px; padding: 10px; }
@@ -126,7 +159,7 @@
   /* Mentre si scrive la barra lascia il posto alla tastiera */
   .app.typing > .dock { display: none; }
 
-  .view-nav { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 57fr) minmax(0, 43fr); gap: 0; }
+  .view-nav { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 60fr) minmax(0, 40fr); gap: 0; }
   .view-nav.map-full, .view-nav.instr-full { grid-template-rows: minmax(0, 1fr); }
 
   /* Chat: prima l'elenco delle barche, poi la conversazione a tutto schermo */
@@ -146,6 +179,7 @@
 }
 @media (max-width: 380px) {
   .tiles-compact .tile { padding: 4px 6px 5px; }
+  .tiles-compact .t-sub { font-size: 10px; letter-spacing: -.02em; }
   .tiles-compact .t-label { font-size: 9px; }
   .tiles-compact .t-value { font-size: 15px; }
   .hero-value { font-size: 38px; }
@@ -177,6 +211,7 @@
   .view-nav.map-full, .view-nav.instr-full { grid-template-columns: minmax(0, 1fr); }
   .lp-note .lp-warn { font-size: 9.8px; }
   .tiles-compact .t-value { font-size: 14px; }
+  .tiles-compact .t-sub { font-size: 10px; letter-spacing: -.02em; }
   .hero-value { font-size: 38px; }
   .heel-svg { height: 52px; }
   .map-panel { margin: 4px 0 8px; }
@@ -210,6 +245,11 @@
   .dock-btn { min-height: 20px; }
   .dock-btn .ic { width: 20px; height: 20px; }
   .lp-note { line-height: 1.15; }
+  .left-pager #lp-highway { padding-top: 44px; }
+  .wv-row { gap: 3px; }
+  .wv-row > div { padding: 2px 4px; }
+  .wv-row span { font-size: 8.5px; }
+  .wv-row b { font-size: 11px; letter-spacing: -.02em; }
   .lp-note .lp-warn { font-size: 8.5px; }
   .light-row { min-height: 26px; padding: 2px 10px; }
 }

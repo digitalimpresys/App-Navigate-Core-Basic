@@ -722,6 +722,7 @@ export const EN = {
   "il core non riesce a leggere il registro dell'uomo a mare: controlla a bordo che non ci sia nessuno in acqua, poi conferma": 'the core cannot read the man-overboard log: check on board that nobody is in the water, then confirm',
   'Silenzia': 'Silence',
   'Tacita': 'Silence',
+  'Tacita tutti': 'Silence all',
   'Tacita questa barca LoRa': 'Silence this LoRa boat',
   'Tacita queste barche LoRa': 'Silence these LoRa boats',
   'Allarme collisione tacitato fino al riavvio': 'Collision alarm silenced until restart',
